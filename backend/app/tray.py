@@ -97,8 +97,8 @@ def create_tray_icon():
     
     # Create menu items
     def open_dashboard():
-        """Open the dashboard in the default browser."""
-        dashboard_url = f"http://{host}:5178"
+        """Open the dashboard (the built frontend the agent serves) in the default browser."""
+        dashboard_url = f"http://{host}:{port}"
         webbrowser.open(dashboard_url)
     
     def restart_server():

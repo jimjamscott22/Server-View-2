@@ -20,14 +20,19 @@ On Windows 11, install these and ensure `uv`, `python`, and `npm` are on your `P
 
 ## Quick Start
 
-Once dependencies are installed (see below), start both servers with a single script:
+Once dependencies are installed (see below), start Server-View with a single script:
 
 - **Linux/macOS:** `./start.sh`
 - **Windows:** double-click `start.bat` (or run it from cmd/PowerShell)
 
-Both scripts launch the backend on `8008` and the frontend on `5178`, then open the dashboard in your default browser.
+Both scripts build the frontend (`npm run build`, installing dependencies first if `frontend/node_modules` is missing), then start the FastAPI backend, which serves the built dashboard and the API together on `http://127.0.0.1:8008`, and open it in your default browser.
 
-Tray mode (backend in the system tray): `./start.sh --tray` or `start.bat --tray`.
+Other modes:
+
+- Tray mode (backend in the system tray, dashboard on `8008`): `./start.sh --tray` or `start.bat --tray`.
+- Dev mode (backend with `--reload` on `8008` plus the Vite dev server with hot reload on `5178`): `./start.sh --dev` or `start.bat --dev`.
+
+The backend serves `frontend/dist` whenever it exists. Set `SERVER_VIEW_FRONTEND_DIST` to serve a build from somewhere else.
 
 ## Development
 
@@ -97,7 +102,7 @@ The dashboard flags a process that stays over a CPU or memory limit (default: 80
 ### Local-only safety checks
 
 - The agent only answers requests whose `Host` is `127.0.0.1` or `localhost`. This blocks DNS-rebinding pages.
-- Stop requests and `/ws/processes` must carry the dashboard's `Origin` (`http://127.0.0.1:5178` or `http://localhost:5178`). Other websites can't stop processes or read the process list. For a manual stop with `curl`, add `-H "Origin: http://127.0.0.1:5178"`.
+- Stop requests and `/ws/processes` must carry the dashboard's `Origin` (`http://127.0.0.1:8008` / `http://localhost:8008` for the built dashboard, or `http://127.0.0.1:5178` / `http://localhost:5178` for the Vite dev server). Other websites can't stop processes or read the process list. For a manual stop with `curl`, add `-H "Origin: http://127.0.0.1:5178"`.
 - A stop only goes through if the PID still has the `started_at` the dashboard showed (otherwise `409`, because the OS reused the PID) and is a process the dashboard lists (otherwise `403`).
 - Docker port owners (`docker-proxy`, the Docker Desktop backend, `rootlesskit`) are listed but can't be stopped (`403`): stopping one drops the port mapping and leaves the container running. Use `docker stop` instead.
 - The agent only stops processes owned by the account it runs as (otherwise `403`). Starting it as root or Administrator does not let it stop other users' servers. If you run the agent under `sudo`, it can no longer stop your own servers, so start it as yourself.

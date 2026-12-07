@@ -42,7 +42,10 @@ def test_kill_rejects_missing_origin(client: TestClient, terminate_calls: list[i
     assert terminate_calls == []
 
 
-@pytest.mark.parametrize("origin", ["http://127.0.0.1:5178", "http://localhost:5178"])
+@pytest.mark.parametrize(
+    "origin",
+    ["http://127.0.0.1:5178", "http://localhost:5178", "http://127.0.0.1:8008", "http://localhost:8008"],
+)
 def test_kill_accepts_dashboard_origins(client: TestClient, terminate_calls: list[int], origin: str) -> None:
     response = client.post(
         "/api/processes/123/kill",

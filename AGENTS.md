@@ -22,7 +22,7 @@ Do not document commands until they are present and verified in the repo.
 
 The backend runs on port `8008` and the frontend on port `5178` (non-default ports, chosen to avoid clashing with other local FastAPI/Vite/Next.js apps). See `README.md` for the full commands.
 
-`start.sh` (Linux/macOS) and `start.bat` (Windows) at the repo root launch both servers together and open the dashboard in the browser.
+`start.sh` (Linux/macOS) and `start.bat` (Windows) at the repo root build the frontend and run the backend, which serves the built dashboard on `8008`, then open it in the browser. Pass `--dev` for the two-server hot-reload setup (Vite on `5178`) or `--tray` for tray mode.
 
 ## Coding Style & Naming Conventions
 Prefer clear module boundaries: process discovery, port mapping, resource sampling, API routes, and UI components should remain separate. Use descriptive names such as `processScanner`, `portMapper`, `ProcessTable`, and `KillProcessDialog`.

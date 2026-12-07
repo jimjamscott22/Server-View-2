@@ -1,10 +1,13 @@
 import asyncio
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import audit, history
@@ -202,3 +205,27 @@ async def ws_processes(websocket: WebSocket):
 @app.websocket("/ws/health")
 async def ws_health(websocket: WebSocket):
     await websocket_health(websocket)
+
+
+# The built dashboard (``npm run build``), served by the agent so one process
+# runs the whole app. Skipped when there is no build, e.g. while developing
+# against the Vite dev server.
+FRONTEND_DIST = Path(
+    os.environ.get("SERVER_VIEW_FRONTEND_DIST") or Path(__file__).resolve().parents[2] / "frontend" / "dist"
+)
+
+
+def mount_dashboard(target: FastAPI, dist: Path) -> bool:
+    """Serve the built frontend at ``/``. Returns False if there is no build.
+
+    Call it after every API and WebSocket route is registered: the mount
+    matches every path, so routes added after it would never be reached.
+    """
+    if not (dist / "index.html").is_file():
+        logger.info("No frontend build at %s; serving the API only", dist)
+        return False
+    target.mount("/", StaticFiles(directory=dist, html=True), name="dashboard")
+    return True
+
+
+mount_dashboard(app, FRONTEND_DIST)

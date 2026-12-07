@@ -7,7 +7,9 @@ agent checks the request itself:
 - ``Host`` must name this machine, which defeats DNS-rebinding pages.
 - ``Origin`` must be the dashboard for anything that stops a process or
   streams process details. Browsers always send ``Origin`` on POST requests
-  and WebSocket handshakes, and the Vite dev proxy passes it through.
+  and WebSocket handshakes, and the Vite dev proxy passes it through. The
+  dashboard is either the built frontend served by the agent itself (port
+  8008) or the Vite dev server (port 5178).
 
 Stop requests are also rate limited, so a runaway script can't stop
 processes in bulk.
@@ -22,9 +24,11 @@ from fastapi import HTTPException, Request, WebSocket
 
 from app import audit
 
-DASHBOARD_PORT = 5178
+AGENT_PORT = 8008
+DEV_DASHBOARD_PORT = 5178
+DASHBOARD_PORTS = (AGENT_PORT, DEV_DASHBOARD_PORT)
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
-ALLOWED_ORIGINS = frozenset(f"http://{host}:{DASHBOARD_PORT}" for host in ALLOWED_HOSTS)
+ALLOWED_ORIGINS = frozenset(f"http://{host}:{port}" for host in ALLOWED_HOSTS for port in DASHBOARD_PORTS)
 
 # WebSocket close code for "policy violation" (RFC 6455).
 WS_POLICY_VIOLATION = 1008
