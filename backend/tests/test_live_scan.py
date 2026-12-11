@@ -41,9 +41,17 @@ def live_server(tmp_path: Path):
         port = int(process.stdout.readline())
         yield port, tmp_path
     finally:
-        # Also catches the interpreter a Windows venv launcher starts as a child.
-        for child in psutil.Process(process.pid).children(recursive=True) if process.poll() is None else []:
-            child.kill()
+        # Also kill the interpreter a Windows venv launcher starts as a child. The
+        # launcher can exit at any moment once a test stops that child.
+        try:
+            children = psutil.Process(process.pid).children(recursive=True)
+        except psutil.NoSuchProcess:
+            children = []
+        for child in children:
+            try:
+                child.kill()
+            except psutil.NoSuchProcess:
+                pass
         process.kill()
         process.wait(timeout=10)
 

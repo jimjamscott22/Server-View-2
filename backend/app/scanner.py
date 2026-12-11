@@ -5,7 +5,7 @@ import shlex
 import socket
 import time
 from collections.abc import Iterable
-from pathlib import PurePath, PureWindowsPath
+from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 import psutil
 
@@ -245,7 +245,8 @@ def _as_path(token: str) -> PurePath | None:
     if PureWindowsPath(token).drive and ("\\" in token or "/" in token):
         return PureWindowsPath(token)
     if token.startswith("/"):
-        return PurePath(token) if os.sep == "/" else PureWindowsPath(token)
+        # Always POSIX: on Windows, PurePath would print it with backslashes.
+        return PurePosixPath(token)
     return None
 
 
