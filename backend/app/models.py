@@ -22,6 +22,9 @@ class ProcessInfo(BaseModel):
     # agent can tell a reused PID from the process the user selected.
     started_at: float = 0.0
     category: ProcessCategory = "app"
+    # True when the OS hid the working directory and ``cwd`` was worked out from
+    # paths in the command line instead (see scanner.infer_project_dir).
+    cwd_inferred: bool = False
     # Grouping metadata, populated after a scan. Defaults keep ProcessInfo
     # constructible on its own (tests, fixtures) before grouping runs.
     group_key: str = ""
@@ -61,6 +64,9 @@ class ProcessSummary(BaseModel):
     conflict_count: int = 0
     host_name: str = "localhost"
     memory_percent: float = 0.0
+    # Plain-language notes about what this platform kept from the scan
+    # (for example, ports read per process because the full list needs admin).
+    notes: list[str] = Field(default_factory=list)
 
 
 class ProcessListResponse(BaseModel):

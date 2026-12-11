@@ -28,6 +28,10 @@ jobs:
           # The app's main target; psutil and path handling differ on Windows.
           - os: windows-latest
             python: "3.13"
+          # macOS hides the system-wide port list from non-root users, so the
+          # per-process port fallback only runs for real here.
+          - os: macos-latest
+            python: "3.13"
     defaults:
       run:
         working-directory: backend

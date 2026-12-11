@@ -745,4 +745,28 @@ describe('App', () => {
 
     expect(await screen.findByText('History unavailable: Process history is unavailable.')).toBeInTheDocument();
   });
+
+  test('shows platform notes and marks folders worked out from the command line', async () => {
+    mockFetch({
+      processes: [
+        {
+          ...populatedResponse.processes[0],
+          cwd: 'C:\\Users\\dev\\shop',
+          cwd_inferred: true,
+        },
+      ],
+      summary: {
+        process_count: 1,
+        total_memory_mb: 128.4,
+        active_ports: [5173],
+        notes: ['Listening ports were read process by process.'],
+      },
+    });
+
+    render(<App />);
+
+    const notes = await screen.findByRole('list', { name: 'Scan notes' });
+    expect(notes).toHaveTextContent('Listening ports were read process by process.');
+    expect(screen.getByText(/from command line/)).toHaveAttribute('title', expect.stringContaining('hid this process'));
+  });
 });

@@ -14,6 +14,8 @@ export interface ProcessInfo {
   started_at: number;
   /** "database" for local DB servers, "docker" for processes that own a container's published port. */
   category?: ProcessCategory;
+  /** True when the OS hid the working directory and `cwd` was worked out from the command line. */
+  cwd_inferred?: boolean;
   /** Working-directory group this process belongs to. */
   group_key?: string;
   /** Owns a port or is its group's representative; helpers are collapsible. */
@@ -46,6 +48,8 @@ export interface ProcessSummary {
   conflict_count?: number;
   host_name?: string;
   memory_percent?: number;
+  /** What this platform kept from the scan, in plain language (for example, hidden port owners). */
+  notes?: string[];
 }
 
 export interface ProcessListResponse {

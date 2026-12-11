@@ -141,11 +141,14 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 
 ### 🟢 Low Priority
 
-#### 9. **Cross-Platform Enhancements**
-- **Current**: Works on Linux/macOS/Windows but with limitations
-- **Issue**: Some process info unavailable on certain platforms
-- **Impact**: Better compatibility
-- **Solution**: Platform-specific optimizations (WMI for Windows, etc.)
+#### 9. **Cross-Platform Enhancements** ✅ **IMPLEMENTED**
+- **Issue**: Some process info was unavailable on certain platforms
+- **macOS ports**: `psutil.net_connections()` needs root on macOS, so without it no ports were found and port-only dev servers (Python) disappeared. The agent now falls back to asking each candidate process for its own listening ports. Only runtimes that need a port to qualify (node, python, java, ...) are asked before classification; everything else is asked only once it is listed. With 693 processes the first scan takes ~73 ms and repeat scans ~11 ms. Stop requests use the same fallback
+- **Hidden working folders**: When the OS hides a process's working directory (common on Windows), the project folder is inferred from command-line paths (`node_modules`, `.venv`/`venv`, `site-packages`, or a script's folder) and flagged `cwd_inferred`
+- **Explaining gaps**: `summary.notes` tells the dashboard when ports were read per process and when runtimes (node, python, ...) couldn't be inspected, typically other users' or elevated processes on Windows. The note suggests starting the agent elevated if the server was started elevated
+- **CI**: Added a `macos-latest` backend job and a live test (`tests/test_live_scan.py`) that starts a real server, scans it, and stops it through the real ownership check on every OS. It also exercises the per-process port fallback on all three
+- **Not done: WMI on Windows.** psutil already reads what WMI would provide without the extra dependency. The remaining gaps (elevated processes) are permission limits that WMI doesn't lift
+- **Status**: ✅ Implemented
 
 #### 10. **Packaging & Distribution**
 - **Current**: Manual setup required
@@ -301,7 +304,7 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 4. **✅ Bulk actions** - Multi-select and bulk stop ✅ COMPLETED
 
 ### Long-term (Next 3-6 months)
-1. **Cross-platform enhancements** - Better Windows/macOS support
+1. **✅ Cross-platform enhancements** - macOS port fallback, inferred project folders, platform notes, macOS CI ✅ COMPLETED
 2. **Packaging** - PyInstaller, Tauri, or Docker distribution
 3. **UI/UX polish** - Sparkline charts, customizable themes
 4. **Accessibility** - Improved screen reader support
