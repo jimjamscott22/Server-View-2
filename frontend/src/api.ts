@@ -1,4 +1,4 @@
-import type { BulkStopResponse, HistoryEvent, KillResponse, ProcessListResponse, StopTarget } from './types';
+import type { BulkStopResponse, HistoryEvent, KillResponse, ProcessListResponse, ProcessTrend, StopTarget } from './types';
 
 // WebSocket connection for real-time updates
 let socket: WebSocket | null = null;
@@ -62,6 +62,16 @@ export async function fetchHistoryEvents(limit = 20, signal?: AbortSignal): Prom
   }
   const body = (await response.json()) as { events?: unknown };
   return Array.isArray(body.events) ? (body.events as HistoryEvent[]) : [];
+}
+
+/** Recent CPU and memory samples for every process, for the sparklines. */
+export async function fetchTrends(minutes: number, signal?: AbortSignal): Promise<ProcessTrend[]> {
+  const response = await fetch(`/api/history/trends?minutes=${minutes}`, { signal });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  const body = (await response.json()) as { trends?: unknown };
+  return Array.isArray(body.trends) ? (body.trends as ProcessTrend[]) : [];
 }
 
 // WebSocket functions

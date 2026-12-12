@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import audit, history
-from app.history import HistoryEventsResponse, HistoryRecorder, ResourceSamplesResponse
+from app.history import HistoryEventsResponse, HistoryRecorder, ResourceSamplesResponse, TrendsResponse
 from app.models import (
     BulkStopRequest,
     BulkStopResponse,
@@ -194,6 +194,16 @@ def history_samples(
     since = time.time() - minutes * 60
     samples = recorder.store.samples_for((pid, started_at), since)
     return ResourceSamplesResponse(pid=pid, started_at=started_at, samples=samples)
+
+
+@app.get("/api/history/trends", response_model=TrendsResponse)
+def history_trends(
+    minutes: int = Query(30, ge=1, le=history.MAX_TREND_MINUTES),
+    recorder: HistoryRecorder = Depends(require_history),
+) -> TrendsResponse:
+    """Recent CPU and memory samples for every process at once, for the dashboard's sparklines."""
+    since = time.time() - minutes * 60
+    return TrendsResponse(minutes=minutes, trends=recorder.store.recent_trends(since))
 
 
 # WebSocket endpoints for real-time updates

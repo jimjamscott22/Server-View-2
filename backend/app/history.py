@@ -101,6 +101,23 @@ class HistoryEventsResponse(BaseModel):
     events: list[HistoryEvent]
 
 
+class ProcessTrend(BaseModel):
+    pid: int
+    started_at: float
+    samples: list[ResourceSample]
+
+
+class TrendsResponse(BaseModel):
+    """Recent samples for every process sampled in the window, for sparklines."""
+
+    minutes: int
+    trends: list[ProcessTrend]
+
+
+# Sparklines cover a short window; longer ranges go through /api/history/samples.
+MAX_TREND_MINUTES = 120
+
+
 class ResourceSamplesResponse(BaseModel):
     pid: int
     started_at: float
@@ -205,6 +222,23 @@ class HistoryStore:
                 (*key, since),
             ).fetchall()
         return [ResourceSample(time=r["time"], cpu_usage=r["cpu_usage"], memory_mb=r["memory_mb"]) for r in rows]
+
+    def recent_trends(self, since: float) -> list[ProcessTrend]:
+        """Samples since ``since`` for every process, grouped per process and in time order."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT pid, started_at, time, cpu_usage, memory_mb FROM samples"
+                " WHERE time >= ? ORDER BY pid, started_at, time",
+                (since,),
+            ).fetchall()
+        trends: list[ProcessTrend] = []
+        for row in rows:
+            if not trends or (trends[-1].pid, trends[-1].started_at) != (row["pid"], row["started_at"]):
+                trends.append(ProcessTrend(pid=row["pid"], started_at=row["started_at"], samples=[]))
+            trends[-1].samples.append(
+                ResourceSample(time=row["time"], cpu_usage=row["cpu_usage"], memory_mb=row["memory_mb"])
+            )
+        return trends
 
     def prune(self, before: float) -> None:
         with self._lock, self._conn:
