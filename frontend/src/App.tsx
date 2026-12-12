@@ -422,6 +422,13 @@ function App() {
             </div>
           ) : null}
           {error ? <div className="alert">Error: {error}</div> : null}
+          {data.summary.notes && data.summary.notes.length > 0 ? (
+            <ul className="platform-notes" aria-label="Scan notes">
+              {data.summary.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
           {data.port_conflicts && data.port_conflicts.length > 0 ? <div className="conflict-banner" role="status">{data.port_conflicts.map((conflict) => `Port ${conflict.port} claimed by ${conflict.pids.length} processes`).join(' \u00b7 ')}</div> : null}
           {isLoading ? <div className="state">Loading processes...</div> : null}
           {!isLoading && visibleProcesses.length === 0 ? <div className="state">{query ? 'No processes match the current filter.' : 'No development processes detected.'}</div> : null}

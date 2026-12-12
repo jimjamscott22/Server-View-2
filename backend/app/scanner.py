@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import socket
 import time
 from collections.abc import Iterable
-from pathlib import PurePath, PureWindowsPath
+from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 import psutil
 
@@ -15,6 +16,8 @@ from app.models import PortConflict, ProcessCategory, ProcessGroup, ProcessInfo,
 NODE_RUNTIME_NAMES = {"node", "npm", "npx", "pnpm", "yarn", "bun", "vite", "next"}
 NODE_DEV_TOOL_NAMES = {"npm", "npx", "pnpm", "yarn", "bun", "vite", "next"}
 PYTHON_RUNTIME_NAMES = {"python", "python3", "uvicorn", "fastapi"}
+# python, python3, python3.13, python3.13t (free-threaded), and Windows' pythonw.
+PYTHON_EXECUTABLE_PATTERN = re.compile(r"pythonw?(\d+(\.\d+)*t?)?")
 PYTHON_DEV_HINTS = {"uvicorn", "fastapi", "manage.py", "flask", "django"}
 LANGUAGE_DEV_TOOL_NAMES = {"air", "fresh", "puma", "rackup"}
 GO_DEV_SIGNATURES = (("go", "run"),)
@@ -164,7 +167,11 @@ def is_dev_process(name: str, command: CommandLine) -> bool:
     if process_name in {"uvicorn", "fastapi"} or "uvicorn" in tokens or "fastapi" in tokens:
         return True
 
-    if process_name in PYTHON_RUNTIME_NAMES or any(token in {"python", "python3"} for token in tokens):
+    if (
+        process_name in PYTHON_RUNTIME_NAMES
+        or is_python_executable(process_name)
+        or any(is_python_executable(token) for token in tokens)
+    ):
         return any(hint in token_text for hint in PYTHON_DEV_HINTS)
 
     return False
@@ -179,18 +186,39 @@ def process_category(name: str) -> ProcessCategory:
     return "app"
 
 
+def is_python_executable(name: str) -> bool:
+    """True for a Python interpreter's name as ``executable_name`` returns it, versioned or not."""
+    return PYTHON_EXECUTABLE_PATTERN.fullmatch(name) is not None
+
+
+def requires_port_evidence(name: str) -> bool:
+    """Python processes are listed only while they own a port (scripts and REPLs aren't servers)."""
+    return is_python_executable(executable_name(name))
+
+
+def port_can_change_verdict(name: str) -> bool:
+    """True if whether this process is listed can depend on its ports, not only its command line."""
+    return executable_name(name) in PORT_DETECTABLE_RUNTIME_NAMES or requires_port_evidence(name)
+
+
 def has_dev_server_evidence(info: ProcessInfo) -> bool:
     if info.ports:
         return True
-    return not executable_name(info.name).startswith("python")
+    return not requires_port_evidence(info.name)
 
 
-def listening_ports_by_pid(connections: Iterable[object] | None = None) -> dict[int, list[int]]:
+def listening_ports_by_pid(connections: Iterable[object] | None = None) -> dict[int, list[int]] | None:
+    """Map PID -> listening ports from the system-wide connection list.
+
+    Returns None when the OS won't give that list to this user. macOS needs
+    root for it, and Windows may hide some entries. Callers then fall back to
+    ``process_listening_ports``, which works for processes the user owns.
+    """
     ports_by_pid: dict[int, set[int]] = {}
     try:
         net_connections = connections if connections is not None else psutil.net_connections(kind="inet")
     except (psutil.AccessDenied, PermissionError):
-        return {}
+        return None
 
     for connection in net_connections:
         pid = getattr(connection, "pid", None)
@@ -204,6 +232,79 @@ def listening_ports_by_pid(connections: Iterable[object] | None = None) -> dict[
     return {pid: sorted(ports) for pid, ports in ports_by_pid.items()}
 
 
+def process_listening_ports(process: psutil.Process) -> list[int]:
+    """Listening ports of one process, asked of that process directly.
+
+    Slower than the system-wide list, but it doesn't need admin rights for the
+    user's own processes. Returns [] when the process can't be inspected.
+    """
+    try:
+        connections = process.net_connections(kind="inet")
+    except (psutil.Error, PermissionError):
+        return []
+    return sorted(
+        {
+            connection.laddr.port
+            for connection in connections
+            if connection.status == psutil.CONN_LISTEN and getattr(connection, "laddr", None)
+        }
+    )
+
+
+def ports_for(process: psutil.Process, system_ports: dict[int, list[int]] | None) -> list[int]:
+    if system_ports is not None:
+        return system_ports.get(process.pid, [])
+    return process_listening_ports(process)
+
+
+# A path component that sits at a project's root: what comes before it is the project.
+PROJECT_ROOT_MARKERS = {"node_modules", ".venv", "venv", "site-packages"}
+SCRIPT_SUFFIXES = (".js", ".mjs", ".cjs", ".ts", ".mts", ".py", ".rb", ".php")
+
+
+def _as_path(token: str) -> PurePath | None:
+    """An absolute path from a command-line token, in Windows or POSIX form."""
+    if PureWindowsPath(token).drive and ("\\" in token or "/" in token):
+        return PureWindowsPath(token)
+    if token.startswith("/"):
+        # Always POSIX: on Windows, PurePath would print it with backslashes.
+        return PurePosixPath(token)
+    return None
+
+
+def infer_project_dir(command: CommandLine) -> str | None:
+    """Guess a process's project folder from paths in its command line.
+
+    Used when the OS won't tell us the working directory, which is common on
+    Windows for elevated processes. Looks for a path inside the project's
+    ``node_modules`` or virtualenv first, then for a script file's folder:
+
+    - ``C:\\shop\\node_modules\\vite\\bin\\vite.js`` -> ``C:\\shop``
+    - ``/work/api/.venv/bin/python`` -> ``/work/api``
+    - ``node C:\\blog\\server.js`` -> ``C:\\blog``
+    """
+    tokens = command if isinstance(command, list) else shlex.split(command or "", posix=os.name != "nt")
+    paths = [path for path in (_as_path(token) for token in tokens if token) if path is not None]
+
+    for path in paths:
+        parts = path.parts
+        for index, part in enumerate(parts):
+            if part.lower() in PROJECT_ROOT_MARKERS and index > 1:
+                # site-packages sits under the virtualenv (.venv/lib/python3.x/site-packages).
+                root = parts[:index]
+                for marker_index, marker in enumerate(root):
+                    if marker.lower() in {".venv", "venv"} and marker_index > 1:
+                        root = parts[:marker_index]
+                        break
+                return str(type(path)(*root))
+
+    # Skip the first token: it's the program itself, not a script it runs.
+    for path in (_as_path(token) for token in tokens[1:] if token):
+        if path is not None and path.name.lower().endswith(SCRIPT_SUFFIXES) and len(path.parts) > 2:
+            return str(path.parent)
+    return None
+
+
 # Identifies one process for its whole life: PIDs are reused, start times aren't.
 ProcessKey = tuple[int, float]
 
@@ -213,6 +314,7 @@ def process_to_info(
     ports: list[int],
     now: float | None = None,
     non_dev_cache: dict[ProcessKey, tuple[str, float]] | None = None,
+    unreadable: list[str] | None = None,
 ) -> ProcessInfo | None:
     """Describe ``process`` if the dashboard should list it, else return None.
 
@@ -220,6 +322,10 @@ def process_to_info(
     command line is remembered there (key -> (name, when)) so later scans can
     skip it without reading its details again. See ``is_known_non_dev`` for
     when that verdict is checked again.
+
+    When ``unreadable`` is given, the name of a runtime (node, python, ...)
+    whose command line the OS wouldn't show is appended to it, so the
+    dashboard can say that some processes couldn't be inspected.
     """
     current_time = time.time() if now is None else now
     try:
@@ -240,12 +346,14 @@ def process_to_info(
         # A None command line usually means access was denied; that can change, so don't cache it.
         if non_dev_cache is not None and create_time is not None and cmdline is not None:
             non_dev_cache[(int(attrs["pid"]), float(create_time))] = (name, current_time)
+        if cmdline is None and unreadable is not None and port_can_change_verdict(name):
+            unreadable.append(executable_name(name))
         return None
 
     if executable_name(name) in EXCLUDED_PROCESS_NAMES:
         return reject()
 
-    runtime_with_port = bool(ports) and executable_name(name) in PORT_DETECTABLE_RUNTIME_NAMES
+    runtime_with_port = bool(ports) and port_can_change_verdict(name)
     if not is_dev_process(name, cmdline) and not runtime_with_port:
         return reject()
 
@@ -253,11 +361,15 @@ def process_to_info(
     rss = getattr(memory_info, "rss", 0) if memory_info is not None else 0
     create_time = create_time or current_time
 
+    cwd = attrs.get("cwd")
+    inferred_cwd = None if cwd else infer_project_dir(cmdline)
+
     info = ProcessInfo(
         pid=int(attrs["pid"]),
         name=name,
         command=command,
-        cwd=attrs.get("cwd"),
+        cwd=cwd or inferred_cwd,
+        cwd_inferred=inferred_cwd is not None,
         ports=ports,
         cpu_usage=round(float(attrs.get("cpu_percent") or 0.0), 1),
         memory_mb=round(rss / 1024 / 1024, 1),
@@ -384,27 +496,69 @@ def is_known_non_dev(key: ProcessKey | None, ports: list[int], process: psutil.P
             return False
     except (psutil.Error, PermissionError):
         return False
-    # A bare runtime (java, ruby, php) is listed once it owns a port, so check it again then.
-    return not (ports and executable_name(name) in PORT_DETECTABLE_RUNTIME_NAMES)
+    # A bare runtime (java, ruby, php) or a Python server is listed once it owns a port,
+    # so check it again then.
+    return not (ports and port_can_change_verdict(name))
+
+
+def could_need_ports_to_qualify(process: psutil.Process) -> bool:
+    """True when a process's ports can decide whether it's listed (runtimes, any Python)."""
+    try:
+        return port_can_change_verdict(process.name())
+    except (psutil.Error, PermissionError):
+        return True
+
+
+PER_PROCESS_PORTS_NOTE = (
+    "Listening ports were read process by process, because this system only shares its full port "
+    "list with an administrator. Ports of other users' processes aren't shown."
+)
+
+
+def unreadable_note(names: list[str]) -> str:
+    counts = sorted({name: names.count(name) for name in names}.items())
+    listed = ", ".join(f"{count} {name}" for name, count in counts)
+    return (
+        f"Couldn't read the details of {listed} process{'es' if len(names) > 1 else ''}. "
+        "They belong to another user or run as administrator. If you started a server from an "
+        "administrator terminal, start Server-View from one too to see it."
+    )
 
 
 def scan_processes() -> ProcessListResponse:
-    ports_by_pid = listening_ports_by_pid()
+    system_ports = listening_ports_by_pid()
     processes: list[ProcessInfo] = []
+    unreadable: list[str] = []
     now = time.time()
     seen: set[ProcessKey] = set()
 
     for process in psutil.process_iter():
-        ports = ports_by_pid.get(process.pid, [])
         try:
             key: ProcessKey | None = (process.pid, process.create_time())
         except (psutil.Error, PermissionError):
             key = None
         if key is not None:
             seen.add(key)
-            if is_known_non_dev(key, ports, process, now):
+            # Without the system-wide list, ports cost a call per process. A known
+            # non-dev process whose name can't become a dev server by owning a port
+            # doesn't need one.
+            if system_ports is None and is_known_non_dev(key, [], process, now):
+                if not port_can_change_verdict(_non_dev_processes[key][0]):
+                    continue
+        if system_ports is None and not could_need_ports_to_qualify(process):
+            # Its name and command line alone decide whether it's listed, so only
+            # pay for the port lookup once it is.
+            if key is not None and is_known_non_dev(key, [], process, now):
                 continue
-        info = process_to_info(process, ports, now=now, non_dev_cache=_non_dev_processes)
+            info = process_to_info(process, [], now=now, non_dev_cache=_non_dev_processes, unreadable=unreadable)
+            if info is not None:
+                info.ports = process_listening_ports(process)
+                processes.append(info)
+            continue
+        ports = ports_for(process, system_ports)
+        if key is not None and is_known_non_dev(key, ports, process, now):
+            continue
+        info = process_to_info(process, ports, now=now, non_dev_cache=_non_dev_processes, unreadable=unreadable)
         if info is not None:
             processes.append(info)
 
@@ -427,6 +581,10 @@ def scan_processes() -> ProcessListResponse:
         memory_percent=round((total_memory_mb / system_memory_mb) * 100, 1)
         if system_memory_mb
         else 0.0,
+        notes=[note for note in (
+            PER_PROCESS_PORTS_NOTE if system_ports is None else None,
+            unreadable_note(unreadable) if unreadable else None,
+        ) if note],
     )
     return ProcessListResponse(
         processes=processes,
@@ -483,7 +641,7 @@ def terminate_process(pid: int, started_at: float) -> ProcessInfo:
         process = psutil.Process(pid)
         if abs(process.create_time() - started_at) > START_TIME_TOLERANCE_SECONDS:
             raise ProcessChanged(f"Process {pid} changed since it was selected. Refresh and try again.")
-        info = process_to_info(process, listening_ports_by_pid().get(pid, []))
+        info = process_to_info(process, ports_for(process, listening_ports_by_pid()))
         owned = is_owned_by_current_user(process)
     except (psutil.NoSuchProcess, psutil.ZombieProcess) as exc:
         raise ProcessNotFound(f"Process {pid} was not found") from exc

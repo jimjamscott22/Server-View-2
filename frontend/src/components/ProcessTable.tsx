@@ -101,7 +101,14 @@ function ProcessRow({
         <div className="process-meta">PID {process.pid}</div>
         <code>{process.command || 'Command unavailable'}</code>
         {isChild ? null : (
-          <div className="cwd">{process.cwd ?? 'Working directory unavailable'}</div>
+          <div className="cwd">
+            {process.cwd ?? 'Working directory unavailable'}
+            {process.cwd_inferred ? (
+              <span className="cwd-inferred" title="The OS hid this process's working directory, so this folder comes from paths in its command line.">
+                {' '}· from command line
+              </span>
+            ) : null}
+          </div>
         )}
         {process.category && CATEGORY_LABELS[process.category] ? (
           <span className={`tag-category tag-${process.category}`}>{CATEGORY_LABELS[process.category]}</span>

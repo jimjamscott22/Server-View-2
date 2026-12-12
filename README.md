@@ -16,7 +16,13 @@ The backend is designed for local use and should be bound to `127.0.0.1`. The da
 
 On Windows 11, install these and ensure `uv`, `python`, and `npm` are on your `PATH` before using `start.bat`.
 
-**Windows note:** Listing listening ports via `psutil` may be incomplete without elevated privileges. User-owned dev servers usually still appear; run the backend as Administrator only if you need a fuller system-wide port map.
+### Platform differences
+
+Server-View runs on Linux, macOS and Windows. CI tests all three, including a live test that starts a real server, finds it, and stops it. Some operating systems hide details from a normal user, and the agent works around that:
+
+- **macOS:** The system-wide list of listening ports needs root. Without it, the agent asks each process for its own ports instead. This works for your own processes, but other users' ports aren't shown.
+- **Windows:** The details of processes running as Administrator (or as another user) can't be read by a non-elevated agent. If you start a dev server from an Administrator terminal, start Server-View from one too. When Windows hides a process's working folder, the agent works out the project folder from its command line, for example `C:\shop\node_modules\...` → `C:\shop`. The table labels such folders "from command line".
+- **All platforms:** When either of these happens, the dashboard shows a short note above the process list.
 
 ## Quick Start
 
