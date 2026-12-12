@@ -769,4 +769,37 @@ describe('App', () => {
     expect(notes).toHaveTextContent('Listening ports were read process by process.');
     expect(screen.getByText(/from command line/)).toHaveAttribute('title', expect.stringContaining('hid this process'));
   });
+
+  test('draws CPU and memory sparklines from recorded history and live readings', async () => {
+    const now = Date.now() / 1000;
+    vi.stubGlobal('fetch', async (url: string) => ({
+      ok: true,
+      json: async () => {
+        if (url.startsWith('/api/history/trends')) {
+          return {
+            minutes: 30,
+            trends: [
+              {
+                pid: 101,
+                started_at: 1700000000.25,
+                samples: [
+                  { time: now - 600, cpu_usage: 30, memory_mb: 120 },
+                  { time: now - 300, cpu_usage: 10, memory_mb: 125 },
+                ],
+              },
+            ],
+          };
+        }
+        return url.startsWith('/api/history') ? { events: [] } : structuredClone(populatedResponse);
+      },
+    }));
+
+    render(<App />);
+
+    const row = (await screen.findByText('npm run dev')).closest('tr') as HTMLElement;
+    const cpu = await within(row).findByRole('img', { name: /^CPU over the last/ });
+    // Recorded 30% and 10% (10 and 5 minutes ago), then the live 1.2% reading.
+    expect(cpu).toHaveAccessibleName('CPU over the last 10 minutes: low 1.2%, high 30.0%, now 1.2%');
+    expect(within(row).getByRole('img', { name: 'Memory over the last 10 minutes: low 120.0 MB, high 128.4 MB, now 128.4 MB' })).toBeInTheDocument();
+  });
 });

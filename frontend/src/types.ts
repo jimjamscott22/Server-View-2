@@ -97,3 +97,17 @@ export interface HistoryEvent {
   ports: number[];
   category: string;
 }
+
+export interface ResourceSample {
+  /** Epoch seconds. */
+  time: number;
+  cpu_usage: number;
+  memory_mb: number;
+}
+
+/** Recent samples of one process, from the agent's history database. */
+export interface ProcessTrend {
+  pid: number;
+  started_at: number;
+  samples: ResourceSample[];
+}

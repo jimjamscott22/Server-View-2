@@ -214,3 +214,25 @@ def test_agent_records_history_while_running(monkeypatch: pytest.MonkeyPatch, hi
 
     assert [(e["kind"], e["pid"]) for e in events] == [("started", 42)]
     assert history_db.exists()
+
+
+def test_trends_endpoint_groups_recent_samples_by_process(api: TestClient, recorder: HistoryRecorder, clock: Clock) -> None:
+    now = history.time.time()
+    clock.now = now - 3600  # outside a 30-minute window
+    recorder.record(snapshot(proc(1, cpu=50.0)))
+    clock.now = now - 120
+    recorder.record(snapshot(proc(1, cpu=4.0), proc(2, started_at=200.0, cpu=9.0)))
+    clock.now = now - 60
+    recorder.record(snapshot(proc(1, cpu=6.0, memory=55.0), proc(2, started_at=200.0, cpu=8.0)))
+
+    response = api.get("/api/history/trends", params={"minutes": 30})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["minutes"] == 30
+    trends = {(t["pid"], t["started_at"]): [(s["cpu_usage"], s["memory_mb"]) for s in t["samples"]] for t in body["trends"]}
+    assert trends == {(1, 100.0): [(4.0, 50.0), (6.0, 55.0)], (2, 200.0): [(9.0, 50.0), (8.0, 50.0)]}
+
+
+def test_trends_endpoint_limits_the_window(api: TestClient) -> None:
+    assert api.get("/api/history/trends", params={"minutes": history.MAX_TREND_MINUTES + 1}).status_code == 422

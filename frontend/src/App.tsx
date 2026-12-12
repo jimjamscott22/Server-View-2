@@ -6,6 +6,7 @@ import {
   disconnectWebSocket,
   fetchHistoryEvents,
   fetchProcesses,
+  fetchTrends,
   isWebSocketConnected,
   killProcess,
   MAX_BULK_STOP,
@@ -28,6 +29,8 @@ import { ProcessTable, isStoppable } from './components/ProcessTable';
 import { ProjectCards } from './components/ProjectCards';
 import { ResourceAlerts } from './components/ResourceAlerts';
 import { buildDevPortSlots, buildRenderGroups, filterProcesses } from './processUtils';
+import { TREND_WINDOW_MINUTES, appendLive, downsample, historyBuffer, mergeTrend } from './trends';
+import type { TrendBuffer, TrendPoint } from './trends';
 import type { HistoryEvent, ProcessInfo, ProcessListResponse, ProcessSummary, StopResult } from './types';
 
 const EMPTY_SUMMARY: ProcessSummary = {
@@ -39,6 +42,8 @@ const EMPTY_SUMMARY: ProcessSummary = {
 type StopError = { pid: number; message: string };
 
 const HISTORY_REFRESH_MS = 10_000;
+// The agent samples every 30 s, so fetching more often finds nothing new.
+const TRENDS_REFRESH_MS = 30_000;
 const HISTORY_LIMIT = 15;
 
 /**
@@ -97,6 +102,9 @@ function App() {
   const [historyEvents, setHistoryEvents] = useState<HistoryEvent[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // Sparkline data: the agent's recorded samples, plus this page's own live readings.
+  const [recordedTrends, setRecordedTrends] = useState<TrendBuffer>(new Map());
+  const [liveTrends, setLiveTrends] = useState<TrendBuffer>(new Map());
 
   const toggleGroup = useCallback((key: string) => {
     setExpandedGroups((current) => {
@@ -218,6 +226,36 @@ function App() {
     overLimitSince.current = result.since;
     setAlerts(result.alerts);
   }, [data.processes, alertSettings, measuredAt]);
+
+  // Every process list is one more live reading for the sparklines.
+  useEffect(() => {
+    setLiveTrends((current) => appendLive(current, data.processes, measuredAt / 1000));
+  }, [data.processes, measuredAt]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = () => {
+      fetchTrends(TREND_WINDOW_MINUTES, controller.signal)
+        .then((trends) => setRecordedTrends(historyBuffer(trends)))
+        // Sparklines are optional: without history they start from live readings.
+        .catch(() => undefined);
+    };
+    load();
+    const timer = setInterval(load, TRENDS_REFRESH_MS);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, []);
+
+  const trends = useMemo(() => {
+    const now = measuredAt / 1000;
+    const merged = new Map<string, TrendPoint[]>();
+    for (const [key, live] of liveTrends) {
+      merged.set(key, downsample(mergeTrend(recordedTrends.get(key), live, now)));
+    }
+    return merged;
+  }, [liveTrends, recordedTrends, measuredAt]);
 
   // Drop ticked rows whose process has exited (or whose PID now belongs to another process).
   useEffect(() => {
@@ -432,7 +470,7 @@ function App() {
           {data.port_conflicts && data.port_conflicts.length > 0 ? <div className="conflict-banner" role="status">{data.port_conflicts.map((conflict) => `Port ${conflict.port} claimed by ${conflict.pids.length} processes`).join(' \u00b7 ')}</div> : null}
           {isLoading ? <div className="state">Loading processes...</div> : null}
           {!isLoading && visibleProcesses.length === 0 ? <div className="state">{query ? 'No processes match the current filter.' : 'No development processes detected.'}</div> : null}
-          {!isLoading && visibleProcesses.length > 0 && viewMode === 'table' ? <ProcessTable groups={groups} conflictPorts={conflictPorts} expandedGroups={expandedGroups} onToggleGroup={toggleGroup} isStale={isStale} selectedPid={selectedProcess?.pid ?? null} stopError={stopError} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} checkedPids={checkedPids} onSetChecked={setProcessesChecked} alertKinds={alertKinds} /> : null}
+          {!isLoading && visibleProcesses.length > 0 && viewMode === 'table' ? <ProcessTable groups={groups} conflictPorts={conflictPorts} expandedGroups={expandedGroups} onToggleGroup={toggleGroup} isStale={isStale} selectedPid={selectedProcess?.pid ?? null} stopError={stopError} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} checkedPids={checkedPids} onSetChecked={setProcessesChecked} alertKinds={alertKinds} trends={trends} trendNow={measuredAt / 1000} /> : null}
           {!isLoading && visibleProcesses.length > 0 && viewMode === 'cards' ? <ProjectCards groups={groups} isStale={isStale} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} /> : null}
           {!isLoading && visibleProcesses.length > 0 && viewMode === 'ports' ? <PortMap groups={groups} hostName={hostName} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} /> : null}
         </section>

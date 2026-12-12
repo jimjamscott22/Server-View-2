@@ -156,11 +156,15 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 - **Impact**: Wider adoption
 - **Solution**: PyInstaller, Tauri, or Docker packaging
 
-#### 11. **UI/UX Polish**
-- **Current**: Functional but basic
-- **Issue**: Could be more visually appealing
-- **Impact**: Better user experience
-- **Solution**: Sparkline charts, better icons, customizable themes
+#### 11. **UI/UX Polish** 🟡 **PARTLY IMPLEMENTED**
+- **Issue**: The table showed only the current CPU and memory, with no sense of trend
+- **Sparklines** ✅: Each process row shows a CPU and a memory sparkline (two charts, never one chart with two scales)
+  - Data: recorded history from the new `GET /api/history/trends` endpoint (one request for all processes) plus the dashboard's live 2-second readings, averaged to at most 60 points. The newest point is kept exact so the line ends on the value shown beside it
+  - Axes: x runs from the oldest reading (at least 2 minutes, at most 30) to now, so new processes still draw a readable line. y starts at zero so small wobbles don't look like spikes
+  - Reading it: hover shows the nearest value and its age. Screen readers get a low/high/now summary. The end dot turns amber while the process is over an alert limit
+  - Hidden below 760 px, where the cell is too narrow
+- **Not done**: better icons and customizable themes
+- **Status**: 🟡 Sparklines implemented; icons and themes open
 
 #### 12. **Accessibility**
 - **Current**: Basic ARIA labels
@@ -306,7 +310,7 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 ### Long-term (Next 3-6 months)
 1. **✅ Cross-platform enhancements** - macOS port fallback, inferred project folders, platform notes, macOS CI ✅ COMPLETED
 2. **Packaging** - PyInstaller, Tauri, or Docker distribution
-3. **UI/UX polish** - Sparkline charts, customizable themes
+3. **🟡 UI/UX polish** - Sparkline charts ✅ COMPLETED; customizable themes open
 4. **Accessibility** - Improved screen reader support
 
 ---

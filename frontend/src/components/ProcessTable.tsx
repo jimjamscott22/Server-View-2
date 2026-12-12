@@ -1,6 +1,10 @@
 import { ChevronDown, ChevronRight, Folder } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { AlertKind } from '../alerts';
+import { processKey } from '../alerts';
+import { TREND_WINDOW_MINUTES } from '../trends';
+import type { TrendPoint } from '../trends';
+import { Sparkline } from './Sparkline';
 import { formatUptime } from '../processUtils';
 import type { RenderGroup } from '../processUtils';
 import type { ProcessInfo } from '../types';
@@ -61,12 +65,18 @@ function ProcessRow({
   stopError,
   onStop,
   onToggleCheck,
+  trend,
+  trendNow,
 }: {
   process: ProcessInfo;
   isChild: boolean;
   isSelected: boolean;
   isChecked: boolean;
   alertKinds: Set<AlertKind> | undefined;
+  /** Recent readings, oldest first; no sparkline until there are two. */
+  trend: TrendPoint[] | undefined;
+  /** Epoch seconds at the sparklines' right edge. */
+  trendNow: number;
   conflictPorts: Set<number>;
   stopError: StopError | null;
   onStop: (process: ProcessInfo) => void;
@@ -117,10 +127,28 @@ function ProcessRow({
       </td>
       <td className="ports-cell" data-label="Ports"><Ports ports={process.ports} conflictPorts={conflictPorts} /></td>
       <td className={`num cpu-cell${alertKinds?.has('cpu') ? ' is-over-limit' : ''}`} data-label="CPU">
-        {process.cpu_usage.toFixed(1)}%
+        <span className="metric-value">{process.cpu_usage.toFixed(1)}%</span>
+        <Sparkline
+          points={(trend ?? []).map((point) => ({ time: point.time, value: point.cpu }))}
+          label="CPU"
+          format={(value) => `${value.toFixed(1)}%`}
+          windowSeconds={TREND_WINDOW_MINUTES * 60}
+          now={trendNow}
+          minScale={5}
+          overLimit={alertKinds?.has('cpu')}
+        />
       </td>
       <td className={`num memory-cell${alertKinds?.has('memory') ? ' is-over-limit' : ''}`} data-label="Memory">
-        {process.memory_mb.toFixed(1)} MB
+        <span className="metric-value">{process.memory_mb.toFixed(1)} MB</span>
+        <Sparkline
+          points={(trend ?? []).map((point) => ({ time: point.time, value: point.memory }))}
+          label="Memory"
+          format={(value) => `${value.toFixed(1)} MB`}
+          windowSeconds={TREND_WINDOW_MINUTES * 60}
+          now={trendNow}
+          minScale={1}
+          overLimit={alertKinds?.has('memory')}
+        />
       </td>
       <td className="num uptime-cell" data-label="Uptime">{formatUptime(process.uptime_seconds)}</td>
       <td className="status-cell" data-label="Status"><span className={statusClass(process.status)}>{process.status}</span></td>
@@ -229,6 +257,8 @@ export function ProcessTable({
   checkedPids,
   onSetChecked,
   alertKinds,
+  trends,
+  trendNow,
 }: {
   groups: RenderGroup[];
   conflictPorts: Set<number>;
@@ -243,6 +273,9 @@ export function ProcessTable({
   onSetChecked: (processes: ProcessInfo[], checked: boolean) => void;
   /** Active resource alerts by PID. */
   alertKinds: Map<number, Set<AlertKind>>;
+  /** Recent readings per process, keyed by `processKey`. */
+  trends: Map<string, TrendPoint[]>;
+  trendNow: number;
 }) {
   const visibleRows = (group: RenderGroup) =>
     group.processes.length > 1 && !expandedGroups.has(group.key)
@@ -260,6 +293,8 @@ export function ProcessTable({
     stopError,
     onStop,
     onToggleCheck: (target: ProcessInfo) => onSetChecked([target], !checkedPids.has(target.pid)),
+    trend: trends.get(processKey(process)),
+    trendNow,
   });
 
   return (

@@ -88,6 +88,7 @@ cd frontend && npm run build
 - `POST /api/processes/stop` with body `{"targets": [{"pid": <number>, "started_at": <number>}, ...]}` (1 to 25 processes). Returns one result per process: `status` is `requested` or `failed`, with `http_status` and `message`. Each process gets the same checks and its own audit-log line as a single stop. The whole request counts once toward the rate limit.
 - `GET /api/history/events?limit=50`: recent process starts and stops, newest first (up to 500)
 - `GET /api/history/samples?pid=<pid>&started_at=<number>&minutes=60`: CPU and memory samples for one process (one every 30 seconds)
+- `GET /api/history/trends?minutes=30`: recent samples for every process at once (up to 120 minutes), which the dashboard uses for its sparklines
 - `WS /ws/processes` (pushes the process list every 2 seconds)
 
 REST, WebSocket and the history recorder share one scan of the machine: a scan less than a second old is reused rather than repeated. Repeat scans also skip processes already known not to be dev servers.
@@ -100,6 +101,10 @@ The agent keeps a small SQLite database of when dev servers started and stopped,
 - macOS: `~/Library/Application Support/Server-View/history.db`
 - Windows: `%LOCALAPPDATA%\Server-View\history.db`
 - Set `SERVER_VIEW_HISTORY_DB` to use another path. If the database can't be opened, the agent logs a warning and the history endpoints return `503`. Everything else keeps working.
+
+### Sparklines
+
+The CPU and Memory columns show a small trend line for each process, covering up to the last 30 minutes. Older points come from the history database. Points since the dashboard opened come from its live updates every 2 seconds, so a line fills in right away. Hover a line to read the value at any point; screen readers get a summary (low, high, now). The end dot turns amber while the process is over an alert limit. Sparklines are hidden on narrow screens, where the numbers alone fit better.
 
 ### Resource alerts
 
