@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import socket
 import time
@@ -15,6 +16,8 @@ from app.models import PortConflict, ProcessCategory, ProcessGroup, ProcessInfo,
 NODE_RUNTIME_NAMES = {"node", "npm", "npx", "pnpm", "yarn", "bun", "vite", "next"}
 NODE_DEV_TOOL_NAMES = {"npm", "npx", "pnpm", "yarn", "bun", "vite", "next"}
 PYTHON_RUNTIME_NAMES = {"python", "python3", "uvicorn", "fastapi"}
+# python, python3, python3.13, python3.13t (free-threaded), and Windows' pythonw.
+PYTHON_EXECUTABLE_PATTERN = re.compile(r"pythonw?(\d+(\.\d+)*t?)?")
 PYTHON_DEV_HINTS = {"uvicorn", "fastapi", "manage.py", "flask", "django"}
 LANGUAGE_DEV_TOOL_NAMES = {"air", "fresh", "puma", "rackup"}
 GO_DEV_SIGNATURES = (("go", "run"),)
@@ -164,7 +167,11 @@ def is_dev_process(name: str, command: CommandLine) -> bool:
     if process_name in {"uvicorn", "fastapi"} or "uvicorn" in tokens or "fastapi" in tokens:
         return True
 
-    if process_name in PYTHON_RUNTIME_NAMES or any(token in {"python", "python3"} for token in tokens):
+    if (
+        process_name in PYTHON_RUNTIME_NAMES
+        or is_python_executable(process_name)
+        or any(is_python_executable(token) for token in tokens)
+    ):
         return any(hint in token_text for hint in PYTHON_DEV_HINTS)
 
     return False
@@ -179,10 +186,25 @@ def process_category(name: str) -> ProcessCategory:
     return "app"
 
 
+def is_python_executable(name: str) -> bool:
+    """True for a Python interpreter's name as ``executable_name`` returns it, versioned or not."""
+    return PYTHON_EXECUTABLE_PATTERN.fullmatch(name) is not None
+
+
+def requires_port_evidence(name: str) -> bool:
+    """Python processes are listed only while they own a port (scripts and REPLs aren't servers)."""
+    return is_python_executable(executable_name(name))
+
+
+def port_can_change_verdict(name: str) -> bool:
+    """True if whether this process is listed can depend on its ports, not only its command line."""
+    return executable_name(name) in PORT_DETECTABLE_RUNTIME_NAMES or requires_port_evidence(name)
+
+
 def has_dev_server_evidence(info: ProcessInfo) -> bool:
     if info.ports:
         return True
-    return not executable_name(info.name).startswith("python")
+    return not requires_port_evidence(info.name)
 
 
 def listening_ports_by_pid(connections: Iterable[object] | None = None) -> dict[int, list[int]] | None:
@@ -324,14 +346,14 @@ def process_to_info(
         # A None command line usually means access was denied; that can change, so don't cache it.
         if non_dev_cache is not None and create_time is not None and cmdline is not None:
             non_dev_cache[(int(attrs["pid"]), float(create_time))] = (name, current_time)
-        if cmdline is None and unreadable is not None and executable_name(name) in PORT_DETECTABLE_RUNTIME_NAMES:
+        if cmdline is None and unreadable is not None and port_can_change_verdict(name):
             unreadable.append(executable_name(name))
         return None
 
     if executable_name(name) in EXCLUDED_PROCESS_NAMES:
         return reject()
 
-    runtime_with_port = bool(ports) and executable_name(name) in PORT_DETECTABLE_RUNTIME_NAMES
+    runtime_with_port = bool(ports) and port_can_change_verdict(name)
     if not is_dev_process(name, cmdline) and not runtime_with_port:
         return reject()
 
@@ -474,14 +496,15 @@ def is_known_non_dev(key: ProcessKey | None, ports: list[int], process: psutil.P
             return False
     except (psutil.Error, PermissionError):
         return False
-    # A bare runtime (java, ruby, php) is listed once it owns a port, so check it again then.
-    return not (ports and executable_name(name) in PORT_DETECTABLE_RUNTIME_NAMES)
+    # A bare runtime (java, ruby, php) or a Python server is listed once it owns a port,
+    # so check it again then.
+    return not (ports and port_can_change_verdict(name))
 
 
 def could_need_ports_to_qualify(process: psutil.Process) -> bool:
-    """True for runtimes (node, python, java, ...) that are listed only when they own a port."""
+    """True when a process's ports can decide whether it's listed (runtimes, any Python)."""
     try:
-        return executable_name(process.name()) in PORT_DETECTABLE_RUNTIME_NAMES
+        return port_can_change_verdict(process.name())
     except (psutil.Error, PermissionError):
         return True
 
@@ -520,8 +543,7 @@ def scan_processes() -> ProcessListResponse:
             # non-dev process whose name can't become a dev server by owning a port
             # doesn't need one.
             if system_ports is None and is_known_non_dev(key, [], process, now):
-                cached_name = _non_dev_processes[key][0]
-                if executable_name(cached_name) not in PORT_DETECTABLE_RUNTIME_NAMES:
+                if not port_can_change_verdict(_non_dev_processes[key][0]):
                     continue
         if system_ports is None and not could_need_ports_to_qualify(process):
             # Its name and command line alone decide whether it's listed, so only

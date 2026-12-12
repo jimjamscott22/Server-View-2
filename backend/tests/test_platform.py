@@ -96,6 +96,26 @@ def test_reads_ports_per_process_when_the_system_list_is_denied(monkeypatch: pyt
     assert result.summary.notes == [scanner.PER_PROCESS_PORTS_NOTE]
 
 
+@pytest.mark.parametrize("name", ["python3", "python3.13", "python3.13t", "Python", "python.exe", "python3.12.exe"])
+def test_per_process_mode_finds_python_servers_under_any_name(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    # Homebrew runs `python3.13`; the python.org macOS build shows up as `Python`.
+    server = FakeProcess(1, name, [name, "-m", "uvicorn", "app:app"], ports=[8000])
+
+    result = scan(monkeypatch, [server], system_ports=None)
+
+    assert [(p.pid, p.ports) for p in result.processes] == [(1, [8000])]
+
+
+def test_versioned_python_rejected_before_its_port_opened_is_rechecked(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Started, scanned before binding its port, then bound it.
+    server = FakeProcess(1, "python3.13", ["python3.13", "manage.py", "runserver"])
+    assert scan(monkeypatch, [server], system_ports={}).processes == []
+
+    result = scan(monkeypatch, [server], system_ports={1: [8000]})
+
+    assert [(p.pid, p.ports) for p in result.processes] == [(1, [8000])]
+
+
 def test_per_process_mode_only_looks_up_ports_where_they_matter(monkeypatch: pytest.MonkeyPatch) -> None:
     sshd = FakeProcess(1, "sshd", ["/usr/sbin/sshd"])
     idle_node = FakeProcess(2, "node", ["node", "scripts/watch.js"])
@@ -148,3 +168,25 @@ def test_stop_checks_ports_per_process_when_the_system_list_is_denied(monkeypatc
     scanner.terminate_process(5, started_at=105.0)
 
     assert terminated == [5]
+
+
+@pytest.mark.parametrize(
+    ("name", "is_python"),
+    [
+        ("python", True),
+        ("python3", True),
+        ("python3.13", True),
+        ("python3.13t", True),
+        ("pythonw", True),
+        ("python-dotenv", False),
+        ("pythonista", False),
+        ("py", False),
+    ],
+)
+def test_recognizes_versioned_python_names(name: str, is_python: bool) -> None:
+    assert scanner.is_python_executable(name) is is_python
+
+
+def test_versioned_python_dev_server_is_detected_by_its_command() -> None:
+    assert scanner.is_dev_process("python3.13", ["python3.13", "manage.py", "runserver"])
+    assert not scanner.is_dev_process("python3.13", ["python3.13", "script.py"])
