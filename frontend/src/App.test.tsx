@@ -133,11 +133,33 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem('server-view.theme');
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('App', () => {
+  test('switches themes without losing search and restores the saved choice', async () => {
+    const user = userEvent.setup();
+    mockFetch(populatedResponse);
+    localStorage.setItem('server-view.theme', 'Unknown');
+    const { unmount } = render(<App />);
+    const picker = screen.getByRole('combobox', { name: 'Theme' });
+    expect(picker).toHaveValue('Midnight');
+    const search = screen.getByRole('searchbox');
+    await user.type(search, '5173');
+    for (const theme of ['Orchid', 'Forest', 'Daylight', 'Midnight', 'Sand']) {
+      await user.selectOptions(picker, theme);
+      expect(document.documentElement.dataset.theme).toBe(theme);
+      expect(search).toHaveValue('5173');
+    }
+    unmount();
+    render(<App />);
+    await screen.findByText('npm run dev');
+    expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveValue('Sand');
+    expect(document.documentElement.dataset.theme).toBe('Sand');
+  });
+
   test('renders functional navigation and toggles compact density', async () => {
     const user = userEvent.setup();
     mockFetch(emptyResponse);

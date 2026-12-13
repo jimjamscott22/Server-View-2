@@ -70,11 +70,11 @@ export function DevPortBay({
                 <span className="dev-port-role">{slot.role}</span>
               </span>
               <span className="dev-port-detail">
-                <strong>{process.name}</strong>
-                <small>
-                  {slot.projectLabel ?? 'Ungrouped'} · PID {process.pid}
-                  {slot.conflict ? ' · conflict' : ''}
-                </small>
+                <span className="dev-port-owner">
+                  <strong>{process.name}</strong>
+                  {slot.conflict ? <small className="dev-port-conflict">Conflict</small> : null}
+                </span>
+                <small>{slot.projectLabel ?? 'Ungrouped'} · PID {process.pid}</small>
               </span>
             </button>
           );

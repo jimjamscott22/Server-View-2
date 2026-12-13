@@ -1,0 +1,92 @@
+:root {
+  color-scheme: dark;
+  --bg: #020f1c;
+  --rail: #061827;
+  --surface: #071c2e;
+  --surface-raised: #0a2941;
+  --surface-band: #0b2c46;
+  --border: #204561;
+  --text: #f0f7fc;
+  --text-muted: #a4bacd;
+  --text-faint: #89a5bc;
+  --accent: #00c7f3;
+  --accent-strong: #63e5ff;
+  --success: #69e99a;
+  --warn: #ffbf59;
+  --danger: #ff5e73;
+  --danger-strong: #ff94a1;
+  --shadow-panel: 0 16px 42px rgba(0, 4, 12, 0.22);
+
+  --row-hover: var(--surface-raised);
+  --divider: color-mix(in srgb, var(--border) 65%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 45%, transparent);
+  --success-soft: color-mix(in srgb, var(--success) 10%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 10%, transparent);
+  --warn-border: color-mix(in srgb, var(--warn) 40%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 8%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+:root[data-theme="Orchid"] {
+  --bg: #120e20;
+  --rail: #19142a;
+  --surface: #211b35;
+  --surface-raised: #30274a;
+  --surface-band: #352b50;
+  --border: #504266;
+  --text: #faf6ff;
+  --text-muted: #c4bad9;
+  --text-faint: #ab9fc5;
+  --accent: #c4a0ff;
+  --accent-strong: #e2cbff;
+}
+
+:root[data-theme="Forest"] {
+  --bg: #081612;
+  --rail: #0c1d18;
+  --surface: #112720;
+  --surface-raised: #193930;
+  --surface-band: #1b3c32;
+  --border: #35594d;
+  --text: #f1fff6;
+  --text-muted: #b5d1c6;
+  --text-faint: #97b9ad;
+  --accent: #69e3bb;
+  --accent-strong: #afffe0;
+  --success: #b2ea79;
+}
+
+:root[data-theme="Daylight"], :root[data-theme="Sand"] {
+  color-scheme: light;
+  --bg: #f1f5fa;
+  --rail: #e8eff8;
+  --surface: #fff;
+  --surface-raised: #e6eef9;
+  --surface-band: #dce8f6;
+  --border: #bdcde0;
+  --text: #132742;
+  --text-muted: #384e68;
+  --text-faint: #4b6076;
+  --accent: #1257b9;
+  --accent-strong: #083d91;
+  --success: #08663f;
+  --warn: #824100;
+  --danger: #bc203f;
+  --danger-strong: #981430;
+  --shadow-panel: 0 5px 18px rgba(35, 42, 56, 0.06);
+}
+
+:root[data-theme="Sand"] {
+  --bg: #f7f2e8;
+  --rail: #efe7d8;
+  --surface: #fffdf8;
+  --surface-raised: #f4eada;
+  --surface-band: #efe2cf;
+  --border: #d4c4ac;
+  --text: #34281d;
+  --text-muted: #5a4939;
+  --text-faint: #6c5a48;
+  --accent: #994410;
+  --accent-strong: #753108;
+}

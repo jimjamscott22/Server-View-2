@@ -13,6 +13,7 @@ import {
 import type { ChangeEvent, ReactNode } from 'react';
 import { COMMON_DEV_PORTS } from '../processUtils';
 import type { ProcessSummary } from '../types';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 export type ViewMode = 'table' | 'cards' | 'ports';
 type StatusState = 'live' | 'refreshing' | 'stale';
@@ -98,6 +99,7 @@ export function DashboardHeader({
       </div>
       <div className="header-controls">
         <span className="status-pill" data-state={statusState} role="status" aria-live="polite">{statusLabel}</span>
+        <ThemeSwitcher />
         <button className="control-button" type="button" aria-pressed={compact} onClick={onToggleCompact}>
           <Columns3 size={17} strokeWidth={1.7} />
           <span>{compact ? 'Comfortable' : 'Compact'}</span>
