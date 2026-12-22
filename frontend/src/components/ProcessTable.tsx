@@ -4,6 +4,7 @@ import type { AlertKind } from '../alerts';
 import { processKey } from '../alerts';
 import { TREND_WINDOW_MINUTES } from '../trends';
 import type { TrendPoint } from '../trends';
+import { KindBadge } from './KindBadge';
 import { Sparkline } from './Sparkline';
 import { formatUptime } from '../processUtils';
 import type { RenderGroup } from '../processUtils';
@@ -49,11 +50,6 @@ function Ports({ ports, conflictPorts }: { ports: number[]; conflictPorts: Set<n
 export function isStoppable(process: ProcessInfo): boolean {
   return process.category !== 'docker';
 }
-
-const CATEGORY_LABELS: Record<string, string> = {
-  database: 'Database',
-  docker: 'Docker',
-};
 
 function ProcessRow({
   process,
@@ -120,9 +116,7 @@ function ProcessRow({
             ) : null}
           </div>
         )}
-        {process.category && CATEGORY_LABELS[process.category] ? (
-          <span className={`tag-category tag-${process.category}`}>{CATEGORY_LABELS[process.category]}</span>
-        ) : null}
+        <KindBadge process={process} />
         {isRestricted ? <span className="tag-restricted">Limited access</span> : null}
       </td>
       <td className="ports-cell" data-label="Ports"><Ports ports={process.ports} conflictPorts={conflictPorts} /></td>

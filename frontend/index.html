@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Server-View</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Pick the theme before the first paint, so a saved or system light theme never flashes dark.
+      // Keep this in step with resolveTheme() in src/theme.ts; theme.test.ts runs this exact script.
+      (function () {
+        try {
+          var themes = ['Midnight', 'Orchid', 'Forest', 'Daylight', 'Sand'];
+          var saved = localStorage.getItem('server-view.theme');
+          var light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+          document.documentElement.dataset.theme = themes.indexOf(saved) >= 0 ? saved : light ? 'Daylight' : 'Midnight';
+        } catch (error) {
+          /* Storage or matchMedia unavailable: the default theme applies. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

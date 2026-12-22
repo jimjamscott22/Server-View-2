@@ -145,7 +145,9 @@ describe('App', () => {
     localStorage.setItem('server-view.theme', 'Unknown');
     const { unmount } = render(<App />);
     const picker = screen.getByRole('combobox', { name: 'Theme' });
-    expect(picker).toHaveValue('Midnight');
+    // An unknown saved value means "follow the system"; with no light preference that is Midnight.
+    expect(picker).toHaveValue('System');
+    expect(document.documentElement.dataset.theme).toBe('Midnight');
     const search = screen.getByRole('searchbox');
     await user.type(search, '5173');
     for (const theme of ['Orchid', 'Forest', 'Daylight', 'Midnight', 'Sand']) {

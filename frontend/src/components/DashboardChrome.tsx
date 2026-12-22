@@ -19,7 +19,8 @@ export type ViewMode = 'table' | 'cards' | 'ports';
 type StatusState = 'live' | 'refreshing' | 'stale';
 
 export function BrandMark() {
-  return <span className="brand-mark" aria-hidden="true">SV</span>;
+  // The same logo as the favicon. The link around it already has an accessible name.
+  return <img className="brand-mark" src="/favicon.svg" alt="" width={42} height={42} />;
 }
 
 export function AppNavigation({

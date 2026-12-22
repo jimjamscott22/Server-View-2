@@ -156,15 +156,24 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 - **Impact**: Wider adoption
 - **Solution**: PyInstaller, Tauri, or Docker packaging
 
-#### 11. **UI/UX Polish** 🟡 **PARTLY IMPLEMENTED**
-- **Issue**: The table showed only the current CPU and memory, with no sense of trend
+#### 11. **UI/UX Polish** ✅ **IMPLEMENTED**
+- **Issue**: The table showed only the current CPU and memory, process names like `python3` said little, and themes were fixed
 - **Sparklines** ✅: Each process row shows a CPU and a memory sparkline (two charts, never one chart with two scales)
   - Data: recorded history from the new `GET /api/history/trends` endpoint (one request for all processes) plus the dashboard's live 2-second readings, averaged to at most 60 points. The newest point is kept exact so the line ends on the value shown beside it
   - Axes: x runs from the oldest reading (at least 2 minutes, at most 30) to now, so new processes still draw a readable line. y starts at zero so small wobbles don't look like spikes
   - Reading it: hover shows the nearest value and its age. Screen readers get a low/high/now summary. The end dot turns amber while the process is over an alert limit
   - Hidden below 760 px, where the cell is too narrow
-- **Not done**: better icons and customizable themes
-- **Status**: 🟡 Sparklines implemented; icons and themes open
+- **Icons** ✅:
+  - The project logo is now the favicon (SVG, plus a PNG for iOS) and the sidebar mark, replacing the text "SV". The backend serves both from `frontend/public`
+  - Each process gets a kind icon and label (`src/processKind.ts`): frontend dev server, service, database, Docker or tool, with the framework or runtime as the label (Vite, Next.js, Uvicorn, Django, Node.js, ...). A framework beats the wrapper that launched it (`npx vite` is Vite, not npx), and the process name counts when the OS hides the command line. The icon always comes with text, so shape never carries meaning alone
+  - It replaces the project cards' `F`/`B` tile, which guessed from "port < 7000" and called Postgres on 5432 a frontend
+- **Themes** ✅: The five themes already existed. Added:
+  - **System** is the new default and follows the OS light/dark setting live, so a light-OS first visit is Daylight, not dark Midnight
+  - The theme is set by a small inline script before first paint (no dark flash for a saved or system light theme). A test runs that exact script and checks it agrees with `resolveTheme`
+  - **Custom accent**: a color dot in the theme control. A color that fails WCAG AA (4.5:1) against any of the theme's surfaces is lightened or darkened, keeping its hue, and the UI says so. It is re-checked when the theme changes. Stored as the color picked, not the adjusted one
+  - The control adds no header width: a `<select>` is as wide as its longest option, so the "Reset accent color" entry would have widened it and wrapped the title at 1280 px. The select has a fixed width
+- **Not done**: user-defined full themes (only the accent is customizable)
+- **Status**: ✅ Implemented
 
 #### 12. **Accessibility**
 - **Current**: Basic ARIA labels
@@ -310,7 +319,7 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 ### Long-term (Next 3-6 months)
 1. **✅ Cross-platform enhancements** - macOS port fallback, inferred project folders, platform notes, macOS CI ✅ COMPLETED
 2. **Packaging** - PyInstaller, Tauri, or Docker distribution
-3. **🟡 UI/UX polish** - Sparkline charts ✅ COMPLETED; customizable themes open
+3. **✅ UI/UX polish** - Sparkline charts, process icons, System theme and custom accent ✅ COMPLETED
 4. **Accessibility** - Improved screen reader support
 
 ---
