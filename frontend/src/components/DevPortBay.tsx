@@ -58,22 +58,20 @@ export function DevPortBay({
               className={className}
               type="button"
               key={slot.port}
-              aria-label={`TCP ${slot.port} ${process.name} · PID ${process.pid}${slot.conflict ? ' · conflict' : ''}`}
               onClick={() => onStop(process)}
             >
               <span className="dev-port-led" aria-hidden="true" />
               <span className="dev-port-identity">
                 <span className="dev-port-number">
-                  <small>TCP</small>
-                  {slot.port}
-                </span>
+                  <small>TCP</small> {slot.port}
+                </span>{' '}
                 <span className="dev-port-role">{slot.role}</span>
-              </span>
+              </span>{' '}
               <span className="dev-port-detail">
                 <span className="dev-port-owner">
                   <strong>{process.name}</strong>
-                  {slot.conflict ? <small className="dev-port-conflict">Conflict</small> : null}
-                </span>
+                  {slot.conflict ? <> <small className="dev-port-conflict">Conflict</small></> : null}
+                </span>{' '}
                 <small>{slot.projectLabel ?? 'Ungrouped'} · PID {process.pid}</small>
               </span>
             </button>

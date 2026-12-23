@@ -31,12 +31,11 @@ export function PortMap({
             <button
               className="port-node"
               type="button"
-              aria-label={`TCP ${port} ${group.label} ${process.name} · PID ${process.pid} ${process.status}`}
               onClick={() => onStop(process)}
               key={`${process.pid}:${port}`}
             >
-              <span className="port-number"><small>TCP</small>{port}</span>
-              <span className="port-owner"><strong>{group.label}</strong><small>{process.name} · PID {process.pid}</small></span>
+              <span className="port-number"><small>TCP</small> {port}</span>{' '}
+              <span className="port-owner"><strong>{group.label}</strong> <small>{process.name} · PID {process.pid}</small></span>{' '}
               <span className={process.status.toLowerCase().includes('run') ? 'status status-ok' : 'status'}>{process.status}</span>
             </button>
           ))}

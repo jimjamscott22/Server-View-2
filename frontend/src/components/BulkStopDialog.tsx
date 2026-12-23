@@ -59,11 +59,11 @@ export function BulkStopDialog({
   const retrying = failures.size > 0;
 
   return (
-    <dialog ref={dialogRef} className="dialog" aria-labelledby="bulk-stop-title" onCancel={handleCancel}>
+    <dialog ref={dialogRef} className="dialog" aria-labelledby="bulk-stop-title" aria-describedby="bulk-stop-description" onCancel={handleCancel}>
       <h2 id="bulk-stop-title">
         {retrying ? `${count} process${count === 1 ? '' : 'es'} didn’t stop` : `Stop ${count} process${count === 1 ? '' : 'es'}?`}
       </h2>
-      <p>
+      <p id="bulk-stop-description">
         {retrying
           ? 'The others were stopped. These failed, for the reasons shown:'
           : 'Each one gets a terminate request (SIGTERM on Unix, TerminateProcess on Windows).'}

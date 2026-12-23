@@ -175,11 +175,25 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 - **Not done**: user-defined full themes (only the accent is customizable)
 - **Status**: ✅ Implemented
 
-#### 12. **Accessibility**
-- **Current**: Basic ARIA labels
-- **Issue**: Could be better for screen readers
-- **Impact**: Inclusive design
-- **Solution**: Improve keyboard navigation, add more ARIA attributes
+#### 12. **Accessibility** ✅ **IMPLEMENTED**
+- **Issue**: Basic ARIA labels only. Never audited, and no accessibility tests
+- **How it was found**: axe-core (WCAG 2.2 AA plus best practice) in Chromium over all 3 views x 5 themes, both dialogs, the alert settings and a phone viewport, then a keyboard walk-through, a forced-colors run, and 320 px / 200% reflow checks. Axe found only 2 kinds of problem. The keyboard and forced-colors checks found the rest
+- **Fixed**
+  - **Names**: nav links, the brand link, port bay buttons and port map nodes now contain the words they show (WCAG 2.5.3, "label in name"), and the empty `Actions` table header has a real name
+  - **Skip link** to the process list (9 Tab stops used to come first)
+  - **View tabs** announced "tab" but arrow keys did nothing and every tab was a Tab stop. Now the full pattern: roving tabindex, arrows, Home/End, a labelled `tabpanel`
+  - **Navigation** hard-coded `aria-current="page"` on Processes forever. It now follows the scroll position and says `location`
+  - **Announcements**: errors and loading are `alert`/`status`, the "Showing x of y" count is live, and stops (single and bulk) are announced, since the row just disappears
+  - **Stop buttons** were five buttons all named "Stop". Each is now described by its process
+  - **Table roles** are explicit, so the phone layout (which makes table parts `display: block`) keeps them
+  - **Non-text contrast** (WCAG 1.4.11): form control borders were 1.5 to 2:1 in every theme. A new `--control-border` token reaches 3:1 for the search box, number inputs and theme select. Decorative borders are unchanged
+  - **Forced colors**: the selected view tab and current nav item were indistinguishable, and the accent dot lost its focus ring. Both now use system colors
+- **Tests**: 74 new. axe over each view and dialog, every contrast pair in every theme read from `themes.css`, the tabs pattern, skip link, announcements, section tracking, and roles. Checked by breaking each fix on purpose and confirming a test fails
+- **Not done**
+  - Real screen reader testing (NVDA, JAWS, VoiceOver)
+  - Very small secondary text (about 7 to 9 px). It scales with zoom, but raising the floor is a density and design decision
+  - Keyboard access to a sparkline's hover value. The low, high and current values are in its accessible name
+- **Status**: ✅ Implemented, with the gaps above
 
 ---
 
@@ -218,7 +232,7 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 - ✅ User interactions
 - ✅ Filtering logic
 - ✅ Theme toggling
-- ❌ No accessibility tests
+- ✅ Accessibility tests: axe-core over every view and dialog, theme contrast, keyboard and announcement behavior
 - ❌ No visual regression tests
 - ❌ Limited error state testing
 
@@ -320,7 +334,7 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 1. **✅ Cross-platform enhancements** - macOS port fallback, inferred project folders, platform notes, macOS CI ✅ COMPLETED
 2. **Packaging** - PyInstaller, Tauri, or Docker distribution
 3. **✅ UI/UX polish** - Sparkline charts, process icons, System theme and custom accent ✅ COMPLETED
-4. **Accessibility** - Improved screen reader support
+4. **✅ Accessibility** - Audited with axe, keyboard and forced-colors checks; fixes and tests added ✅ COMPLETED
 
 ---
 

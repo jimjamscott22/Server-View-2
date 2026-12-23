@@ -6,6 +6,9 @@
   --surface-raised: #0a2941;
   --surface-band: #0b2c46;
   --border: #204561;
+  /* Form-control outlines need 3:1 against the surface and page (WCAG 1.4.11); --border is for
+     decoration. A test checks every theme. */
+  --control-border: #566b7e;
   --text: #f0f7fc;
   --text-muted: #a4bacd;
   --text-faint: #89a5bc;
@@ -35,6 +38,7 @@
   --surface-raised: #30274a;
   --surface-band: #352b50;
   --border: #504266;
+  --control-border: #6f6784;
   --text: #faf6ff;
   --text-muted: #c4bad9;
   --text-faint: #ab9fc5;
@@ -49,6 +53,7 @@
   --surface-raised: #193930;
   --surface-band: #1b3c32;
   --border: #35594d;
+  --control-border: #5c756c;
   --text: #f1fff6;
   --text-muted: #b5d1c6;
   --text-faint: #97b9ad;
@@ -65,6 +70,7 @@
   --surface-raised: #e6eef9;
   --surface-band: #dce8f6;
   --border: #bdcde0;
+  --control-border: #7e8c9d;
   --text: #132742;
   --text-muted: #384e68;
   --text-faint: #4b6076;
@@ -84,6 +90,7 @@
   --surface-raised: #f4eada;
   --surface-band: #efe2cf;
   --border: #d4c4ac;
+  --control-border: #94887c;
   --text: #34281d;
   --text-muted: #5a4939;
   --text-faint: #6c5a48;
