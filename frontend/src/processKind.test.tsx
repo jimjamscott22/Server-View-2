@@ -1,4 +1,6 @@
+import { render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import { KindBadge } from './components/KindBadge';
 import { describeProcess } from './processKind';
 import type { ProcessCategory } from './types';
 
@@ -88,5 +90,27 @@ describe('describeProcess', () => {
 
   test('a folder named like a framework is not mistaken for it', () => {
     expect(kindOf('node', 'node /work/vite-shop/server.js')).toEqual({ kind: 'service', label: 'Node.js' });
+  });
+
+  // Command lines are arbitrary text. A token that names something on Object.prototype must not
+  // be mistaken for a framework (React cannot render the object or function it would return).
+  test.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', '__defineGetter__'])(
+    'a command-line argument named %s is just an argument',
+    (token) => {
+      for (const command of [`node server.js ${token}`, `node /work/${token}.js`, `python3 -m ${token}`, token]) {
+        const { kind, label } = describeProcess({ name: 'node', command, category: 'app' });
+        expect(typeof label).toBe('string');
+        expect(['Node.js', 'Service']).toContain(label);
+        expect(kind).toBe('service');
+      }
+    },
+  );
+
+  test('such a process renders without taking the dashboard down', () => {
+    const { container } = render(
+      <KindBadge process={{ name: 'node', command: 'node server.js __proto__ constructor', category: 'app' }} />,
+    );
+
+    expect(container).toHaveTextContent('Node.js');
   });
 });

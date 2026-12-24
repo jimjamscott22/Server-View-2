@@ -14,48 +14,50 @@ export interface ProcessKindInfo {
 
 // Names are matched against command-line tokens after stripping the folder, the
 // extension and quotes, so `C:\app\node_modules\.bin\vite.cmd` and `vite` both read "vite".
-const FRONTEND_TOOLS: Record<string, string> = {
-  vite: 'Vite',
-  next: 'Next.js',
-  'next-server': 'Next.js',
-  nuxt: 'Nuxt',
-  nuxi: 'Nuxt',
-  astro: 'Astro',
-  remix: 'Remix',
-  webpack: 'webpack',
-  'webpack-dev-server': 'webpack',
-  parcel: 'Parcel',
-  gatsby: 'Gatsby',
-  'react-scripts': 'Create React App',
-  'vue-cli-service': 'Vue CLI',
-  'svelte-kit': 'SvelteKit',
-  ng: 'Angular',
-  storybook: 'Storybook',
-  'start-storybook': 'Storybook',
-};
+// These are Maps, not objects: tokens come from arbitrary command lines, and `tools["__proto__"]`
+// or `tools["constructor"]` on an object returns something inherited, not "no match".
+const FRONTEND_TOOLS = new Map<string, string>([
+  ['vite', 'Vite'],
+  ['next', 'Next.js'],
+  ['next-server', 'Next.js'],
+  ['nuxt', 'Nuxt'],
+  ['nuxi', 'Nuxt'],
+  ['astro', 'Astro'],
+  ['remix', 'Remix'],
+  ['webpack', 'webpack'],
+  ['webpack-dev-server', 'webpack'],
+  ['parcel', 'Parcel'],
+  ['gatsby', 'Gatsby'],
+  ['react-scripts', 'Create React App'],
+  ['vue-cli-service', 'Vue CLI'],
+  ['svelte-kit', 'SvelteKit'],
+  ['ng', 'Angular'],
+  ['storybook', 'Storybook'],
+  ['start-storybook', 'Storybook'],
+]);
 
-const SERVICE_FRAMEWORKS: Record<string, string> = {
-  uvicorn: 'Uvicorn',
-  fastapi: 'FastAPI',
-  gunicorn: 'Gunicorn',
-  hypercorn: 'Hypercorn',
-  daphne: 'Daphne',
-  flask: 'Flask',
-  manage: 'Django',
-  'django-admin': 'Django',
-  rails: 'Rails',
-  puma: 'Puma',
-  rackup: 'Rack',
-  artisan: 'Laravel',
-};
+const SERVICE_FRAMEWORKS = new Map<string, string>([
+  ['uvicorn', 'Uvicorn'],
+  ['fastapi', 'FastAPI'],
+  ['gunicorn', 'Gunicorn'],
+  ['hypercorn', 'Hypercorn'],
+  ['daphne', 'Daphne'],
+  ['flask', 'Flask'],
+  ['manage', 'Django'],
+  ['django-admin', 'Django'],
+  ['rails', 'Rails'],
+  ['puma', 'Puma'],
+  ['rackup', 'Rack'],
+  ['artisan', 'Laravel'],
+]);
 
 // Programs that watch files and restart or rebuild something else.
-const WATCH_TOOLS: Record<string, string> = {
-  nodemon: 'nodemon',
-  air: 'Air',
-  fresh: 'Fresh',
-  'ts-node-dev': 'ts-node-dev',
-};
+const WATCH_TOOLS = new Map<string, string>([
+  ['nodemon', 'nodemon'],
+  ['air', 'Air'],
+  ['fresh', 'Fresh'],
+  ['ts-node-dev', 'ts-node-dev'],
+]);
 
 const PACKAGE_MANAGERS = new Set(['npm', 'npx', 'pnpm', 'yarn', 'bun']);
 
@@ -110,13 +112,16 @@ export function describeProcess(process: Pick<ProcessInfo, 'name' | 'command' | 
   const tokens = [nameToken, ...commandTokens];
 
   for (const token of tokens) {
-    if (FRONTEND_TOOLS[token]) return { kind: 'frontend', label: FRONTEND_TOOLS[token] };
-    if (SERVICE_FRAMEWORKS[token]) return { kind: 'service', label: SERVICE_FRAMEWORKS[token] };
+    const frontend = FRONTEND_TOOLS.get(token);
+    if (frontend) return { kind: 'frontend', label: frontend };
+    const service = SERVICE_FRAMEWORKS.get(token);
+    if (service) return { kind: 'service', label: service };
   }
   // Names like "air" and "fresh" are ordinary words, so only count them as the program being run
   // (`air`, `npx nodemon`), never as a later argument (`--env fresh`).
   for (const token of [nameToken, ...commandTokens.slice(0, 2)]) {
-    if (WATCH_TOOLS[token]) return { kind: 'tool', label: WATCH_TOOLS[token] };
+    const watcher = WATCH_TOOLS.get(token);
+    if (watcher) return { kind: 'tool', label: watcher };
   }
   for (const token of tokens) {
     if (PACKAGE_MANAGERS.has(token)) return { kind: 'tool', label: token };
