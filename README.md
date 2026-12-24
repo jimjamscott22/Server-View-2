@@ -106,6 +106,31 @@ The agent keeps a small SQLite database of when dev servers started and stopped,
 
 The CPU and Memory columns show a small trend line for each process, covering up to the last 30 minutes. Older points come from the history database. Points since the dashboard opened come from its live updates every 2 seconds, so a line fills in right away. Hover a line to read the value at any point; screen readers get a summary (low, high, now). The end dot turns amber while the process is over an alert limit. Sparklines are hidden on narrow screens, where the numbers alone fit better.
 
+### Appearance
+
+- **Theme:** the dropdown in the header offers **System** (the default), Midnight, Orchid, Forest, Daylight and Sand. System follows your operating system's light or dark setting, switches live when it changes, and uses Midnight or Daylight. The choice is saved in the browser and applied before the page first paints, so a light theme never flashes dark.
+- **Accent color:** click the round dot at the left of the theme dropdown to pick your own accent. If your color would be hard to read on the theme's surfaces, it is lightened or darkened until it passes WCAG AA contrast (4.5:1), and the header says "Adjusted for contrast". The same color is checked again when you change theme. Choose **Reset accent color** at the bottom of the dropdown to go back to the theme's own.
+- **Process icons:** every process shows what it is, as an icon plus a text label: a globe for a frontend dev server (Vite, Next.js, webpack, Angular, ...), a server for a service (Uvicorn, FastAPI, Django, Flask, Rails, or just the runtime: Node.js, Python, Java, Go, ...), a cylinder for a database, a container for Docker, and a terminal for tools such as npm or nodemon. Shape carries the meaning, not color. The project cards use the same icons.
+- The logo is the browser tab icon and the mark in the sidebar.
+
+### Accessibility
+
+The dashboard aims for WCAG 2.2 level AA.
+
+- **Keyboard:** a **Skip to processes** link is the first Tab stop. The view switcher (Grouped table, Project cards, Port map) is one tab stop: use the arrow keys, Home and End to move between views. Every control has a visible focus ring, and the stop dialogs trap focus, close with Escape, and return focus to the button that opened them.
+- **Screen readers:**
+  - Each Stop button is described by its process ("python3 PID 641"). Links and port buttons are named by the words they show.
+  - The table keeps its table roles on phones. The navigation marks the section you are reading as the current location.
+  - Errors and loading states are announced, along with the "Showing x of y" count and the result of every stop, including bulk stops.
+  - Each sparkline reads as "CPU over the last 10 minutes: low, high, now".
+- **Color and contrast:** every theme's text, accent and status colors reach 4.5:1 on every surface, and form control outlines reach 3:1. A custom accent that wouldn't read is corrected automatically (see Appearance). Nothing relies on color alone: kinds, statuses and alerts have text or an icon shape too.
+- **Other settings:** animation stops with "reduce motion". In Windows High Contrast (forced colors) the selected view, the current section and the focus rings are drawn in system colors. The page reflows at 320 px and at 200% zoom without sideways scrolling.
+
+Known gaps:
+- It has been checked with axe-core, keyboard walk-throughs and screenshots, but **not yet with a real screen reader** (NVDA, JAWS or VoiceOver).
+- Some secondary labels are small (about 7 to 9 px at the default size). They scale with the browser's text size and zoom, but they are small.
+- The exact value under a sparkline's hover tooltip isn't reachable by keyboard. Its low, high and current values are in the accessible name.
+
 ### Resource alerts
 
 The dashboard flags a process that stays over a CPU or memory limit (default: 80% CPU or 1024 MB for 6 seconds). The alert appears in a banner and highlights the row. Change the limits, or turn alerts off, under **Alert settings**. Settings are saved in that browser.

@@ -4,6 +4,7 @@ import type { AlertKind } from '../alerts';
 import { processKey } from '../alerts';
 import { TREND_WINDOW_MINUTES } from '../trends';
 import type { TrendPoint } from '../trends';
+import { KindBadge } from './KindBadge';
 import { Sparkline } from './Sparkline';
 import { formatUptime } from '../processUtils';
 import type { RenderGroup } from '../processUtils';
@@ -50,11 +51,6 @@ export function isStoppable(process: ProcessInfo): boolean {
   return process.category !== 'docker';
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  database: 'Database',
-  docker: 'Docker',
-};
-
 function ProcessRow({
   process,
   isChild,
@@ -95,8 +91,8 @@ function ProcessRow({
     .join(' ');
 
   return (
-    <tr className={rowClass || undefined}>
-      <td className="select-cell">
+    <tr className={rowClass || undefined} role="row">
+      <td role="cell" className="select-cell">
         {isStoppable(process) ? (
           <input
             type="checkbox"
@@ -106,9 +102,9 @@ function ProcessRow({
           />
         ) : null}
       </td>
-      <td className="process-cell">
-        <div className="process-name">{process.name}</div>
-        <div className="process-meta">PID {process.pid}</div>
+      <td role="cell" className="process-cell">
+        <div className="process-name" id={`process-${process.pid}-name`}>{process.name}</div>
+        <div className="process-meta" id={`process-${process.pid}-meta`}>PID {process.pid}</div>
         <code>{process.command || 'Command unavailable'}</code>
         {isChild ? null : (
           <div className="cwd">
@@ -120,13 +116,11 @@ function ProcessRow({
             ) : null}
           </div>
         )}
-        {process.category && CATEGORY_LABELS[process.category] ? (
-          <span className={`tag-category tag-${process.category}`}>{CATEGORY_LABELS[process.category]}</span>
-        ) : null}
+        <KindBadge process={process} />
         {isRestricted ? <span className="tag-restricted">Limited access</span> : null}
       </td>
-      <td className="ports-cell" data-label="Ports"><Ports ports={process.ports} conflictPorts={conflictPorts} /></td>
-      <td className={`num cpu-cell${alertKinds?.has('cpu') ? ' is-over-limit' : ''}`} data-label="CPU">
+      <td role="cell" className="ports-cell" data-label="Ports"><Ports ports={process.ports} conflictPorts={conflictPorts} /></td>
+      <td role="cell" className={`num cpu-cell${alertKinds?.has('cpu') ? ' is-over-limit' : ''}`} data-label="CPU">
         <span className="metric-value">{process.cpu_usage.toFixed(1)}%</span>
         <Sparkline
           points={(trend ?? []).map((point) => ({ time: point.time, value: point.cpu }))}
@@ -138,7 +132,7 @@ function ProcessRow({
           overLimit={alertKinds?.has('cpu')}
         />
       </td>
-      <td className={`num memory-cell${alertKinds?.has('memory') ? ' is-over-limit' : ''}`} data-label="Memory">
+      <td role="cell" className={`num memory-cell${alertKinds?.has('memory') ? ' is-over-limit' : ''}`} data-label="Memory">
         <span className="metric-value">{process.memory_mb.toFixed(1)} MB</span>
         <Sparkline
           points={(trend ?? []).map((point) => ({ time: point.time, value: point.memory }))}
@@ -150,17 +144,23 @@ function ProcessRow({
           overLimit={alertKinds?.has('memory')}
         />
       </td>
-      <td className="num uptime-cell" data-label="Uptime">{formatUptime(process.uptime_seconds)}</td>
-      <td className="status-cell" data-label="Status"><span className={statusClass(process.status)}>{process.status}</span></td>
-      <td className="action-cell" data-label="Action">
+      <td role="cell" className="num uptime-cell" data-label="Uptime">{formatUptime(process.uptime_seconds)}</td>
+      <td role="cell" className="status-cell" data-label="Status"><span className={statusClass(process.status)}>{process.status}</span></td>
+      <td role="cell" className="action-cell" data-label="Action">
         {process.category === 'docker' ? (
           <span className="muted" title="Stop the container with docker stop">Managed by Docker</span>
         ) : (
-          <button className="danger" type="button" onClick={() => onStop(process)}>
+          <button
+            className="danger"
+            type="button"
+            // Every row's button says just "Stop"; the description tells a screen reader which process.
+            aria-describedby={`process-${process.pid}-name process-${process.pid}-meta`}
+            onClick={() => onStop(process)}
+          >
             Stop
           </button>
         )}
-        {failedStop ? <div className="stop-error">{failedStop.message}</div> : null}
+        {failedStop ? <div className="stop-error" role="alert">{failedStop.message}</div> : null}
       </td>
     </tr>
   );
@@ -180,8 +180,8 @@ function GroupHeader({
   const Chevron = expanded ? ChevronDown : ChevronRight;
 
   return (
-    <tr className="group-row">
-      <td colSpan={8}>
+    <tr className="group-row" role="row">
+      <td role="cell" colSpan={8}>
         <div className="group-head">
           <button
             type="button"
@@ -299,19 +299,23 @@ export function ProcessTable({
 
   return (
     <div className={`table-wrap${isStale ? ' is-stale' : ''}`}>
-      <table>
-        <thead>
-          <tr>
-            <th className="col-select">
+      {/* Explicit roles: below 760px the CSS makes these elements display:block, which makes some
+          browsers and screen readers drop the table semantics. */}
+      <table role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th className="col-select" role="columnheader">
               <SelectAllCheckbox selectable={selectable} checkedPids={checkedPids} onSetChecked={onSetChecked} />
             </th>
-            <th>Process</th>
-            <th className="col-ports">Ports</th>
-            <th className="col-cpu">CPU</th>
-            <th className="col-mem">Memory</th>
-            <th className="col-uptime">Uptime</th>
-            <th className="col-status">Status</th>
-            <th className="col-actions" aria-label="Actions" />
+            <th role="columnheader">Process</th>
+            <th className="col-ports" role="columnheader">Ports</th>
+            <th className="col-cpu" role="columnheader">CPU</th>
+            <th className="col-mem" role="columnheader">Memory</th>
+            <th className="col-uptime" role="columnheader">Uptime</th>
+            <th className="col-status" role="columnheader">Status</th>
+            <th className="col-actions" role="columnheader">
+              <span className="visually-hidden">Actions</span>
+            </th>
           </tr>
         </thead>
         {groups.map((group) => {
@@ -320,7 +324,7 @@ export function ProcessTable({
 
           if (!isGrouped) {
             return (
-              <tbody key={group.key}>
+              <tbody key={group.key} role="rowgroup">
                 <ProcessRow {...rowProps(group.processes[0], false)} />
               </tbody>
             );
@@ -329,7 +333,7 @@ export function ProcessTable({
           const expanded = expandedGroups.has(group.key);
 
           return (
-            <tbody key={group.key} className="group">
+            <tbody key={group.key} className="group" role="rowgroup">
               <GroupHeader
                 group={group}
                 expanded={expanded}

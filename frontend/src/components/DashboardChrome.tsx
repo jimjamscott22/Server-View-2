@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
-import type { ChangeEvent, ReactNode } from 'react';
+import type { ChangeEvent, KeyboardEvent, ReactNode } from 'react';
 import { COMMON_DEV_PORTS } from '../processUtils';
 import type { ProcessSummary } from '../types';
 import { ThemeSwitcher } from './ThemeSwitcher';
@@ -19,15 +19,19 @@ export type ViewMode = 'table' | 'cards' | 'ports';
 type StatusState = 'live' | 'refreshing' | 'stale';
 
 export function BrandMark() {
-  return <span className="brand-mark" aria-hidden="true">SV</span>;
+  // The same logo as the favicon. The link around it already has an accessible name.
+  return <img className="brand-mark" src="/favicon.svg" alt="" width={42} height={42} />;
 }
 
 export function AppNavigation({
   summary,
   isOnline,
+  activeSection,
 }: {
   summary: ProcessSummary;
   isOnline: boolean;
+  /** The id of the section currently in view, e.g. "workspace". */
+  activeSection?: string;
 }) {
   const commonPortCount = summary.active_ports.filter((port) =>
     (COMMON_DEV_PORTS as readonly number[]).includes(port),
@@ -47,19 +51,27 @@ export function AppNavigation({
 
   return (
     <aside className="app-navigation">
-      <a className="nav-brand" href="#overview" aria-label="Server-View overview">
+      {/* The label includes the visible words (WCAG "label in name"); it is also the only name
+          the link has once the sidebar shrinks to icons. */}
+      <a className="nav-brand" href="#overview" aria-label="Server-View local command center, overview">
         <BrandMark />
         <span className="brand-copy">
-          <strong>SERVER-VIEW</strong>
-          <small>LOCAL COMMAND CENTER</small>
+          <strong>SERVER-VIEW</strong> <small>LOCAL COMMAND CENTER</small>
         </span>
       </a>
       <nav className="nav-links" aria-label="Main navigation">
         {navItems.map(({ href, label, Icon, count }) => (
-          <a className="nav-link" href={href} aria-label={label} aria-current={label === 'Processes' ? 'page' : undefined} key={label}>
-            <Icon size={18} strokeWidth={1.7} />
+          <a
+            className="nav-link"
+            href={href}
+            aria-label={count === undefined ? label : `${label} ${count}`}
+            // This is one long page, so "location" is the honest state, not "page".
+            aria-current={href === `#${activeSection}` ? 'location' : undefined}
+            key={label}
+          >
+            <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
             <span>{label}</span>
-            {count !== undefined ? <span className="nav-count">{count}</span> : null}
+            {count !== undefined ? <> <span className="nav-count">{count}</span></> : null}
           </a>
         ))}
       </nav>
@@ -180,6 +192,9 @@ const modeMeta: Record<ViewMode, { label: string; kicker: string; heading: strin
   ports: { label: 'Port map', kicker: 'Network view', heading: 'Follow ports back to their owners', Icon: Network },
 };
 
+export const VIEW_PANEL_ID = 'view-panel';
+export const viewTabId = (mode: ViewMode) => `view-tab-${mode}`;
+
 export function WorkspaceHeader({
   mode,
   onModeChange,
@@ -187,23 +202,55 @@ export function WorkspaceHeader({
   mode: ViewMode;
   onModeChange: (mode: ViewMode) => void;
 }) {
+  const entries = Object.entries(modeMeta) as [ViewMode, (typeof modeMeta)[ViewMode]][];
+  const modes = entries.map(([value]) => value);
+
+  // The WAI-ARIA tabs pattern: the tab row is one tab stop, and the arrow keys move within it.
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = modes.indexOf(mode);
+    let next: number;
+    switch (event.key) {
+      case 'ArrowRight':
+        next = (index + 1) % modes.length;
+        break;
+      case 'ArrowLeft':
+        next = (index - 1 + modes.length) % modes.length;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = modes.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    onModeChange(modes[next]);
+    document.getElementById(viewTabId(modes[next]))?.focus();
+  }
+
   return (
     <div className="workspace-heading">
       <div>
         <p className="eyebrow">{modeMeta[mode].kicker}</p>
         <h2>{modeMeta[mode].heading}</h2>
       </div>
-      <div className="view-tabs" role="tablist" aria-label="Choose a viewing mode">
-        {(Object.entries(modeMeta) as [ViewMode, (typeof modeMeta)[ViewMode]][]).map(([value, meta]) => (
+      <div className="view-tabs" role="tablist" aria-label="Choose a viewing mode" onKeyDown={handleKeyDown}>
+        {entries.map(([value, meta]) => (
           <button
             type="button"
             role="tab"
+            id={viewTabId(value)}
             aria-selected={mode === value}
+            aria-controls={VIEW_PANEL_ID}
+            // Only the selected tab is in the tab order; the arrow keys reach the others.
+            tabIndex={mode === value ? 0 : -1}
             className={mode === value ? 'view-tab is-active' : 'view-tab'}
             onClick={() => onModeChange(value)}
             key={value}
           >
-            <meta.Icon size={16} strokeWidth={1.7} />
+            <meta.Icon size={16} strokeWidth={1.7} aria-hidden="true" />
             {meta.label}
           </button>
         ))}
@@ -239,7 +286,7 @@ export function ProcessToolbar({
           onChange={handleChange}
         />
       </div>
-      <span className="showing-count">SHOWING {showing} OF {total}</span>
+      <span className="showing-count" role="status">SHOWING {showing} OF {total}</span>
     </div>
   );
 }

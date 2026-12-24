@@ -145,7 +145,9 @@ describe('App', () => {
     localStorage.setItem('server-view.theme', 'Unknown');
     const { unmount } = render(<App />);
     const picker = screen.getByRole('combobox', { name: 'Theme' });
-    expect(picker).toHaveValue('Midnight');
+    // An unknown saved value means "follow the system"; with no light preference that is Midnight.
+    expect(picker).toHaveValue('System');
+    expect(document.documentElement.dataset.theme).toBe('Midnight');
     const search = screen.getByRole('searchbox');
     await user.type(search, '5173');
     for (const theme of ['Orchid', 'Forest', 'Daylight', 'Midnight', 'Sand']) {
@@ -168,8 +170,9 @@ describe('App', () => {
     await screen.findByText('No development processes detected.');
 
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '#overview');
-    expect(screen.getByRole('link', { name: 'Dev ports' })).toHaveAttribute('href', '#dev-ports');
-    expect(screen.getByRole('link', { name: 'Processes' })).toHaveAttribute('href', '#workspace');
+    // Names include the visible count ("Dev ports 0"), so speech-input users can say what they see.
+    expect(screen.getByRole('link', { name: 'Dev ports 0' })).toHaveAttribute('href', '#dev-ports');
+    expect(screen.getByRole('link', { name: 'Processes 0' })).toHaveAttribute('href', '#workspace');
 
     expect(screen.getByRole('heading', { name: 'Common dev ports' })).toBeInTheDocument();
     const portBay = screen.getByRole('region', { name: 'Common development ports' });
@@ -192,8 +195,8 @@ describe('App', () => {
 
     const portBay = screen.getByRole('region', { name: 'Common development ports' });
     expect(within(portBay).getByText('2')).toBeInTheDocument();
-    expect(within(portBay).getByRole('button', { name: /TCP 5173 node/i })).toBeInTheDocument();
-    expect(within(portBay).getByRole('button', { name: /TCP 8000 python/i })).toBeInTheDocument();
+    expect(within(portBay).getByRole('button', { name: /TCP 5173 .*node/i })).toBeInTheDocument();
+    expect(within(portBay).getByRole('button', { name: /TCP 8000 .*python/i })).toBeInTheDocument();
     expect(within(portBay).getAllByText('available')).toHaveLength(2);
 
     await user.click(screen.getByRole('tab', { name: 'Project cards' }));
@@ -212,7 +215,7 @@ describe('App', () => {
     render(<App />);
     expect(await screen.findByText('npm run dev')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /TCP 5173 node/i }));
+    await user.click(screen.getByRole('button', { name: /TCP 5173 .*node/i }));
     const dialog = screen.getByRole('dialog', { name: 'Stop process?' });
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByText(/PID 101/i)).toBeInTheDocument();

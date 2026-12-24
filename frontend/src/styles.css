@@ -51,6 +51,13 @@ button.danger {
 }
 button.danger:hover:not(:disabled) { background: var(--danger-soft); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Sections that only receive focus from a skip link are not controls, so no ring around the whole block. */
+[tabindex="-1"]:focus { outline: none; }
+.skip-link {
+  position: fixed; top: -80px; left: 12px; z-index: 100; padding: 11px 16px; border-radius: var(--radius-sm);
+  background: var(--accent); color: var(--bg); font-size: 0.8rem; font-weight: 800; text-decoration: none;
+}
+.skip-link:focus { top: 12px; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -66,12 +73,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   display: flex; height: 98px; align-items: center; gap: 12px; padding: 0 21px;
   border-bottom: 1px solid var(--divider); color: var(--text); text-decoration: none;
 }
-.brand-mark {
-  display: grid; width: 42px; height: 42px; place-items: center; flex: 0 0 auto;
-  border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft);
-  color: var(--accent-strong); font-size: 1.05rem; font-style: italic; font-weight: 850;
-  letter-spacing: -0.08em;
-}
+.brand-mark { display: block; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 10px; }
 .brand-copy { display: grid; gap: 4px; min-width: 0; }
 .brand-copy strong { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; }
 .brand-copy small {
@@ -85,7 +87,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   font-size: 0.75rem; font-weight: 720; text-decoration: none;
 }
 .nav-link:hover { background: var(--accent-soft); color: var(--text); }
-.nav-link[aria-current="page"] {
+.nav-link[aria-current] {
   border-color: var(--accent-border); background: var(--accent-soft); color: var(--text);
   box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -122,12 +124,32 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .hero-copy h1 em { color: var(--accent); font-style: normal; }
 .hero-description { margin-top: 14px; color: var(--text-muted); font-size: 0.77rem; }
 .header-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 9px; padding-top: 2px; }
+.theme-controls { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+/* The picker is a round swatch where the palette icon used to be: no extra width in the header. */
+.accent-dot {
+  position: absolute; left: 11px; top: 50%; z-index: 1; width: 20px; height: 20px; overflow: hidden;
+  transform: translateY(-50%); border-radius: 50%; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--border);
+  cursor: pointer;
+}
+.accent-dot:hover, .accent-dot:focus-within { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--accent); }
+.accent-dot input { width: 36px; height: 36px; margin: -8px; padding: 0; border: 0; background: none; cursor: pointer; }
+.accent-dot input::-webkit-color-swatch-wrapper { padding: 0; }
+.accent-dot input::-webkit-color-swatch { border: 0; }
+.accent-dot input::-moz-color-swatch { border: 0; }
+/* Floats under the controls so a note never widens the header row and squeezes the title. */
+.accent-note {
+  position: absolute; top: calc(100% + 3px); right: 0; color: var(--text-faint); font-family: var(--font-mono);
+  font-size: 0.52rem; line-height: 1.3; white-space: nowrap; pointer-events: none;
+}
+.accent-note span + span { margin-left: 8px; }
 .theme-switcher { position: relative; display: inline-flex; align-items: center; color: var(--accent); }
-.theme-switcher svg { position: absolute; left: 12px; pointer-events: none; }
-.theme-switcher svg:last-child { left: auto; right: 10px; }
+.theme-switcher svg { position: absolute; right: 10px; pointer-events: none; }
 .theme-switcher select {
+  /* A fixed width: a select is as wide as its longest option, and "Reset accent color" is much
+     longer than the theme names, which would widen the header and squeeze the title. */
+  width: 7.7rem; text-overflow: ellipsis;
   appearance: none; min-height: 41px; padding: 0 31px 0 37px; cursor: pointer;
-  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+  border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface);
   color: var(--text); font: 700 0.76rem var(--font-sans);
 }
 .theme-switcher select:hover { border-color: var(--accent); }
@@ -285,7 +307,7 @@ button.dev-port-slot.is-conflict:hover:not(:disabled) {
 .process-toolbar { position: relative; display: flex; width: min(560px, 100%); align-items: center; color: var(--text-muted); }
 .process-toolbar svg { position: absolute; left: 14px; pointer-events: none; }
 .process-toolbar input {
-  width: 100%; min-height: 43px; padding: 0 15px 0 42px; border: 1px solid var(--border);
+  width: 100%; min-height: 43px; padding: 0 15px 0 42px; border: 1px solid var(--control-border);
   border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 0.7rem;
 }
 .process-toolbar input:focus { border-color: var(--accent); outline: 2px solid var(--accent-border); outline-offset: 2px; }
@@ -332,9 +354,12 @@ tbody.group:first-of-type { border-top: 0; }
 .conflict-badge { padding: 3px 8px; }
 .tag-restricted { display: inline-block; margin-top: 6px; padding: 2px 7px; }
 .tag-category {
-  display: inline-block; margin: 6px 6px 0 0; padding: 2px 7px; border: 1px solid var(--border);
-  border-radius: var(--radius-pill); color: var(--text-muted); font-size: 0.56rem; font-weight: 750;
+  display: inline-flex; align-items: center; gap: 5px; margin: 6px 6px 0 0; padding: 2px 8px 2px 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--text-muted);
+  font-size: 0.56rem; font-weight: 750;
 }
+/* Kind icons are neutral on purpose: shape says what it is, and color stays free for status. */
+.kind-badge svg { flex: none; color: var(--accent); }
 tr.row-child td:first-child { padding-left: 28px; }
 tr.row-restricted { background: linear-gradient(120deg, transparent, var(--warn-soft)); }
 .process-name { display: inline; font-size: 0.7rem; font-weight: 800; overflow-wrap: anywhere; }
@@ -365,7 +390,7 @@ code {
 .project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
 .project-card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-panel); }
 .project-card-head { display: flex; align-items: center; gap: 10px; padding: 17px 16px; }
-.project-icon, .service-type {
+.project-icon, .kind-tile {
   display: grid; place-items: center; border-radius: 7px; background: var(--accent-soft); color: var(--accent);
 }
 .project-icon { width: 36px; height: 36px; }
@@ -384,7 +409,7 @@ code {
 .project-stats dd { font-family: var(--font-mono); font-size: 0.62rem; font-weight: 750; }
 .project-processes { padding: 9px 14px 12px; }
 .project-process { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 28px; align-items: center; gap: 9px; min-height: 43px; }
-.service-type { width: 25px; height: 25px; font-family: var(--font-mono); font-size: 0.52rem; }
+.kind-tile { width: 25px; height: 25px; }
 .project-process > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
 .project-process strong { overflow: hidden; font-size: 0.62rem; text-overflow: ellipsis; white-space: nowrap; }
 .project-process small { color: var(--text-faint); font-family: var(--font-mono); font-size: 0.46rem; }
@@ -480,7 +505,7 @@ button.primary { border-color: var(--accent); background: var(--accent-soft); co
 .alert-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .alert-fields label { display: grid; gap: 6px; color: var(--text-muted); }
 .alert-fields input {
-  min-height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  min-height: 38px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-sm);
   background: var(--bg); color: var(--text); font-family: var(--font-mono);
 }
 .alert-fields input:disabled { opacity: 0.5; }
@@ -552,6 +577,10 @@ td.num.is-over-limit { color: var(--warn); font-weight: 750; }
   .dev-port-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .port-map-layout { grid-template-columns: minmax(0, 1fr); }
   .header-controls { display: grid; grid-template-columns: repeat(2, max-content); }
+  /* The grid has room below each cell, so the note can join the flow instead of floating. */
+  .theme-controls { flex-wrap: wrap; }
+  .accent-note { position: static; flex-basis: 100%; white-space: normal; }
+  .accent-note:empty { display: none; }
   .header-controls button { justify-content: center; }
 }
 
@@ -567,7 +596,7 @@ td.num.is-over-limit { color: var(--warn); font-weight: 750; }
   .nav-link { min-height: 68px; flex-direction: column; gap: 4px; border-radius: 0; }
   .nav-link > span:not(.nav-count) { display: block; font-size: 0.61rem; }
   .nav-count { position: absolute; margin: -25px 0 0 32px; }
-  .nav-link[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--accent); }
+  .nav-link[aria-current] { box-shadow: inset 0 -3px 0 var(--accent); }
   .app-shell { width: 100%; padding: 24px 16px 34px; }
   .dashboard-header { display: grid; gap: 19px; }
   .hero-copy h1 { font-size: 2.7rem; }
@@ -616,6 +645,21 @@ td.num.is-over-limit { color: var(--warn); font-weight: 750; }
   .action-cell { grid-area: action; justify-self: end; }
   .group-path { flex-basis: 100%; }
   .group-meta { width: 100%; margin-left: 0; padding-left: 30px; flex-wrap: wrap; }
+}
+
+/* Windows High Contrast: backgrounds, shadows and gradients are removed, so anything that is only
+   shown by one needs a border, an outline or a system color. */
+@media (forced-colors: active) {
+  .view-tab.is-active, .nav-link[aria-current] {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
+  .view-tab.is-active svg, .nav-link[aria-current] svg, .nav-link[aria-current] .nav-count { color: HighlightText; }
+  .accent-dot:focus-within { outline: 2px solid Highlight; outline-offset: 3px; }
+  tbody tr.row-selected, tbody tr.row-checked { outline: 2px solid Highlight; outline-offset: -2px; }
+  tbody tr.row-alert { outline: 2px solid Mark; outline-offset: -2px; }
+  .sparkline-line { stroke: CanvasText; }
+  .sparkline-end { fill: Highlight; }
+  .skip-link { border: 2px solid CanvasText; }
 }
 
 @media (prefers-reduced-motion: reduce) {

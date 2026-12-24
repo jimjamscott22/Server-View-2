@@ -21,6 +21,7 @@ import {
   SummaryBand,
   WorkspaceHeader,
 } from './components/DashboardChrome';
+import { VIEW_PANEL_ID, viewTabId } from './components/DashboardChrome';
 import type { ViewMode } from './components/DashboardChrome';
 import { ConfirmStopDialog } from './components/ConfirmStopDialog';
 import { DevPortBay } from './components/DevPortBay';
@@ -29,6 +30,7 @@ import { ProcessTable, isStoppable } from './components/ProcessTable';
 import { ProjectCards } from './components/ProjectCards';
 import { ResourceAlerts } from './components/ResourceAlerts';
 import { buildDevPortSlots, buildRenderGroups, filterProcesses } from './processUtils';
+import { useActiveSection } from './useActiveSection';
 import { TREND_WINDOW_MINUTES, appendLive, downsample, historyBuffer, mergeTrend } from './trends';
 import type { TrendBuffer, TrendPoint } from './trends';
 import type { HistoryEvent, ProcessInfo, ProcessListResponse, ProcessSummary, StopResult } from './types';
@@ -102,6 +104,9 @@ function App() {
   const [historyEvents, setHistoryEvents] = useState<HistoryEvent[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // Spoken to screen readers only: what a stop did, since the row just disappears from the list.
+  const [announcement, setAnnouncement] = useState('');
+  const activeSection = useActiveSection(['overview', 'dev-ports', 'workspace', 'activity']);
   // Sparkline data: the agent's recorded samples, plus this page's own live readings.
   const [recordedTrends, setRecordedTrends] = useState<TrendBuffer>(new Map());
   const [liveTrends, setLiveTrends] = useState<TrendBuffer>(new Map());
@@ -354,6 +359,11 @@ function App() {
         stopped.forEach((pid) => next.delete(pid));
         return next;
       });
+      setAnnouncement(
+        failures.size === 0
+          ? `Stop requested for ${stopped.length} process${stopped.length === 1 ? '' : 'es'}.`
+          : `Stop requested for ${stopped.length} of ${results.length} processes. ${failures.size} could not be stopped.`,
+      );
       if (failures.size === 0) {
         setBulkStop(null);
       } else {
@@ -366,11 +376,9 @@ function App() {
         });
       }
     } catch (caught) {
-      setBulkStop({
-        ...bulkStop,
-        isStopping: false,
-        error: caught instanceof Error ? caught.message : 'Unable to stop processes',
-      });
+      const message = caught instanceof Error ? caught.message : 'Unable to stop processes';
+      setAnnouncement(`Couldn't stop the selected processes: ${message}`);
+      setBulkStop({ ...bulkStop, isStopping: false, error: message });
     }
   }
 
@@ -404,12 +412,12 @@ function App() {
     try {
       await killProcess(target.pid, target.started_at);
       setSelectedProcess(null);
+      setAnnouncement(`Stop requested for ${target.name}, PID ${target.pid}.`);
       // Data will be updated via WebSocket automatically
     } catch (caught) {
-      setStopError({
-        pid: target.pid,
-        message: caught instanceof Error ? caught.message : 'Unable to stop process',
-      });
+      const message = caught instanceof Error ? caught.message : 'Unable to stop process';
+      setStopError({ pid: target.pid, message });
+      setAnnouncement(`Couldn't stop ${target.name}, PID ${target.pid}: ${message}`);
     } finally {
       setIsStopping(false);
     }
@@ -417,7 +425,8 @@ function App() {
 
   return (
     <div className={`dashboard-shell${compact ? ' is-compact' : ''}`}>
-      <AppNavigation summary={data.summary} isOnline={wsConnected || hasData} />
+      <a className="skip-link" href="#workspace">Skip to processes</a>
+      <AppNavigation summary={data.summary} isOnline={wsConnected || hasData} activeSection={activeSection} />
       <main className="app-shell">
         <section id="overview" className="overview-section">
           <DashboardHeader
@@ -438,7 +447,7 @@ function App() {
             setSelectedProcess(process);
           }}
         />
-        <section id="workspace" className="process-section" aria-label="Processes">
+        <section id="workspace" className="process-section" aria-label="Processes" tabIndex={-1}>
           <WorkspaceHeader mode={viewMode} onModeChange={setViewMode} />
           <ProcessToolbar query={query} showing={visibleProcesses.length} total={data.processes.length} onQueryChange={setQuery} />
           <ResourceAlerts alerts={alerts} settings={alertSettings} onSettingsChange={handleAlertSettingsChange} />
@@ -459,7 +468,7 @@ function App() {
               </button>
             </div>
           ) : null}
-          {error ? <div className="alert">Error: {error}</div> : null}
+          {error ? <div className="alert" role="alert">Error: {error}</div> : null}
           {data.summary.notes && data.summary.notes.length > 0 ? (
             <ul className="platform-notes" aria-label="Scan notes">
               {data.summary.notes.map((note) => (
@@ -468,12 +477,17 @@ function App() {
             </ul>
           ) : null}
           {data.port_conflicts && data.port_conflicts.length > 0 ? <div className="conflict-banner" role="status">{data.port_conflicts.map((conflict) => `Port ${conflict.port} claimed by ${conflict.pids.length} processes`).join(' \u00b7 ')}</div> : null}
-          {isLoading ? <div className="state">Loading processes...</div> : null}
-          {!isLoading && visibleProcesses.length === 0 ? <div className="state">{query ? 'No processes match the current filter.' : 'No development processes detected.'}</div> : null}
-          {!isLoading && visibleProcesses.length > 0 && viewMode === 'table' ? <ProcessTable groups={groups} conflictPorts={conflictPorts} expandedGroups={expandedGroups} onToggleGroup={toggleGroup} isStale={isStale} selectedPid={selectedProcess?.pid ?? null} stopError={stopError} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} checkedPids={checkedPids} onSetChecked={setProcessesChecked} alertKinds={alertKinds} trends={trends} trendNow={measuredAt / 1000} /> : null}
-          {!isLoading && visibleProcesses.length > 0 && viewMode === 'cards' ? <ProjectCards groups={groups} isStale={isStale} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} /> : null}
-          {!isLoading && visibleProcesses.length > 0 && viewMode === 'ports' ? <PortMap groups={groups} hostName={hostName} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} /> : null}
+          {isLoading ? <div className="state" role="status">Loading processes...</div> : null}
+          {!isLoading && visibleProcesses.length === 0 ? <div className="state" role="status">{query ? 'No processes match the current filter.' : 'No development processes detected.'}</div> : null}
+          <div role="tabpanel" id={VIEW_PANEL_ID} aria-labelledby={viewTabId(viewMode)}>
+            {!isLoading && visibleProcesses.length > 0 && viewMode === 'table' ? <ProcessTable groups={groups} conflictPorts={conflictPorts} expandedGroups={expandedGroups} onToggleGroup={toggleGroup} isStale={isStale} selectedPid={selectedProcess?.pid ?? null} stopError={stopError} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} checkedPids={checkedPids} onSetChecked={setProcessesChecked} alertKinds={alertKinds} trends={trends} trendNow={measuredAt / 1000} /> : null}
+            {!isLoading && visibleProcesses.length > 0 && viewMode === 'cards' ? <ProjectCards groups={groups} isStale={isStale} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} /> : null}
+            {!isLoading && visibleProcesses.length > 0 && viewMode === 'ports' ? <PortMap groups={groups} hostName={hostName} onStop={(process) => { setStopError(null); setSelectedProcess(process); }} /> : null}
+          </div>
         </section>
+        <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+          {announcement}
+        </div>
         <ActivityPanel events={historyEvents} error={historyError} nowMs={nowMs} />
         {bulkStop ? (
           <BulkStopDialog

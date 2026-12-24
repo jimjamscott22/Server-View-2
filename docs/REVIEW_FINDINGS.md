@@ -156,21 +156,44 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 - **Impact**: Wider adoption
 - **Solution**: PyInstaller, Tauri, or Docker packaging
 
-#### 11. **UI/UX Polish** 🟡 **PARTLY IMPLEMENTED**
-- **Issue**: The table showed only the current CPU and memory, with no sense of trend
+#### 11. **UI/UX Polish** ✅ **IMPLEMENTED**
+- **Issue**: The table showed only the current CPU and memory, process names like `python3` said little, and themes were fixed
 - **Sparklines** ✅: Each process row shows a CPU and a memory sparkline (two charts, never one chart with two scales)
   - Data: recorded history from the new `GET /api/history/trends` endpoint (one request for all processes) plus the dashboard's live 2-second readings, averaged to at most 60 points. The newest point is kept exact so the line ends on the value shown beside it
   - Axes: x runs from the oldest reading (at least 2 minutes, at most 30) to now, so new processes still draw a readable line. y starts at zero so small wobbles don't look like spikes
   - Reading it: hover shows the nearest value and its age. Screen readers get a low/high/now summary. The end dot turns amber while the process is over an alert limit
   - Hidden below 760 px, where the cell is too narrow
-- **Not done**: better icons and customizable themes
-- **Status**: 🟡 Sparklines implemented; icons and themes open
+- **Icons** ✅:
+  - The project logo is now the favicon (SVG, plus a PNG for iOS) and the sidebar mark, replacing the text "SV". The backend serves both from `frontend/public`
+  - Each process gets a kind icon and label (`src/processKind.ts`): frontend dev server, service, database, Docker or tool, with the framework or runtime as the label (Vite, Next.js, Uvicorn, Django, Node.js, ...). A framework beats the wrapper that launched it (`npx vite` is Vite, not npx), and the process name counts when the OS hides the command line. The icon always comes with text, so shape never carries meaning alone
+  - It replaces the project cards' `F`/`B` tile, which guessed from "port < 7000" and called Postgres on 5432 a frontend
+- **Themes** ✅: The five themes already existed. Added:
+  - **System** is the new default and follows the OS light/dark setting live, so a light-OS first visit is Daylight, not dark Midnight
+  - The theme is set by a small inline script before first paint (no dark flash for a saved or system light theme). A test runs that exact script and checks it agrees with `resolveTheme`
+  - **Custom accent**: a color dot in the theme control. A color that fails WCAG AA (4.5:1) against any of the theme's surfaces is lightened or darkened, keeping its hue, and the UI says so. It is re-checked when the theme changes. Stored as the color picked, not the adjusted one
+  - The control adds no header width: a `<select>` is as wide as its longest option, so the "Reset accent color" entry would have widened it and wrapped the title at 1280 px. The select has a fixed width
+- **Not done**: user-defined full themes (only the accent is customizable)
+- **Status**: ✅ Implemented
 
-#### 12. **Accessibility**
-- **Current**: Basic ARIA labels
-- **Issue**: Could be better for screen readers
-- **Impact**: Inclusive design
-- **Solution**: Improve keyboard navigation, add more ARIA attributes
+#### 12. **Accessibility** ✅ **IMPLEMENTED**
+- **Issue**: Basic ARIA labels only. Never audited, and no accessibility tests
+- **How it was found**: axe-core (WCAG 2.2 AA plus best practice) in Chromium over all 3 views x 5 themes, both dialogs, the alert settings and a phone viewport, then a keyboard walk-through, a forced-colors run, and 320 px / 200% reflow checks. Axe found only 2 kinds of problem. The keyboard and forced-colors checks found the rest
+- **Fixed**
+  - **Names**: nav links, the brand link, port bay buttons and port map nodes now contain the words they show (WCAG 2.5.3, "label in name"), and the empty `Actions` table header has a real name
+  - **Skip link** to the process list (9 Tab stops used to come first)
+  - **View tabs** announced "tab" but arrow keys did nothing and every tab was a Tab stop. Now the full pattern: roving tabindex, arrows, Home/End, a labelled `tabpanel`
+  - **Navigation** hard-coded `aria-current="page"` on Processes forever. It now follows the scroll position and says `location`
+  - **Announcements**: errors and loading are `alert`/`status`, the "Showing x of y" count is live, and stops (single and bulk) are announced, since the row just disappears
+  - **Stop buttons** were five buttons all named "Stop". Each is now described by its process
+  - **Table roles** are explicit, so the phone layout (which makes table parts `display: block`) keeps them
+  - **Non-text contrast** (WCAG 1.4.11): form control borders were 1.5 to 2:1 in every theme. A new `--control-border` token reaches 3:1 for the search box, number inputs and theme select. Decorative borders are unchanged
+  - **Forced colors**: the selected view tab and current nav item were indistinguishable, and the accent dot lost its focus ring. Both now use system colors
+- **Tests**: 74 new. axe over each view and dialog, every contrast pair in every theme read from `themes.css`, the tabs pattern, skip link, announcements, section tracking, and roles. Checked by breaking each fix on purpose and confirming a test fails
+- **Not done**
+  - Real screen reader testing (NVDA, JAWS, VoiceOver)
+  - Very small secondary text (about 7 to 9 px). It scales with zoom, but raising the floor is a density and design decision
+  - Keyboard access to a sparkline's hover value. The low, high and current values are in its accessible name
+- **Status**: ✅ Implemented, with the gaps above
 
 ---
 
@@ -209,7 +232,7 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 - ✅ User interactions
 - ✅ Filtering logic
 - ✅ Theme toggling
-- ❌ No accessibility tests
+- ✅ Accessibility tests: axe-core over every view and dialog, theme contrast, keyboard and announcement behavior
 - ❌ No visual regression tests
 - ❌ Limited error state testing
 
@@ -310,8 +333,8 @@ Server-View-2 is a well-architected, cleanly implemented application for monitor
 ### Long-term (Next 3-6 months)
 1. **✅ Cross-platform enhancements** - macOS port fallback, inferred project folders, platform notes, macOS CI ✅ COMPLETED
 2. **Packaging** - PyInstaller, Tauri, or Docker distribution
-3. **🟡 UI/UX polish** - Sparkline charts ✅ COMPLETED; customizable themes open
-4. **Accessibility** - Improved screen reader support
+3. **✅ UI/UX polish** - Sparkline charts, process icons, System theme and custom accent ✅ COMPLETED
+4. **✅ Accessibility** - Audited with axe, keyboard and forced-colors checks; fixes and tests added ✅ COMPLETED
 
 ---
 
